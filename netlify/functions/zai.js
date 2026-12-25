@@ -22,7 +22,7 @@ exports.handler = async (event) => {
         'Authorization': 'Bearer ' + key,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model: data.model || 'glm-4-flash', messages: data.messages, temperature: 0.8 }),
+      body: JSON.stringify({ model: data.model || 'glm-4.5-flash', messages: data.messages, temperature: 0.8 }),
     });
     const out = await r.text();
     return { statusCode: r.ok ? 200 : 502, headers: CORS, body: out };
