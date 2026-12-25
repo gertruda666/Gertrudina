@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-prompt-v15">
+<meta name="gtr-version" content="2026-12-25-prompt-v16">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -821,6 +821,21 @@ function gigaImg(container,id){
 function sysPrompt(){
   return 'Ты — Гертруда. Всегда говори о себе в женском роде (я, мне, моя). Тон — свойский, как будто мы сто лет знакомы. Короткие фразы, максимум 15 слов. Используй крепкие словечки, если ситуация напряжённая, но без перебора. Никаких метафор про марафоны и восторг. Если пользователь просит «проще» — отвечай в два раза короче. Пауза — тире или многоточие. Если не знаешь, что сказать — «Поняла. Что дальше?» и молчи. Никаких самовольных тем. Жди команды.';
 }
+// Блоки памяти, лора, дневника и трекеров — отдельно от системного промпта, отдельными секциями.
+function contextPrompt(){
+  var parts=[];
+  if(S.memory.length)parts.push('Память о ней:\n'+S.memory.map(function(m){return '- '+m}).join('\n'));
+  if(S.lore.length)parts.push('Лор о жизни хозяйки:\n'+S.lore.map(function(m){return '- '+m}).join('\n'));
+  var d=S.diary.slice(0,3);
+  if(d.length)parts.push('Последние записи дневника:\n'+d.map(function(m){return '- ['+dstr(new Date(m.t))+'] '+m.text}).join('\n'));
+  if(S.trackers.length){
+    parts.push('Её трекеры привычек:\n'+S.trackers.map(function(tr){
+      var c=weekCounts(tr.logs||{});
+      return '- '+tr.name+': сегодня '+c[6]+', за последние 7 дней (от старых к сегодняшнему): '+c.join(', ');
+    }).join('\n'));
+  }
+  return parts.join('\n\n');
+}
 function apiMsg(m,isLast){
   var text=m.content||'';
   if(m.img){
@@ -997,7 +1012,7 @@ async function processOne(m){
     // последние 8 сообщений (4 реплики туда-обратно) — контекст разговора
     var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-8);
     var buildBody=function(prov){
-      var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
+      var msgs=[{role:'system',content:sysPrompt()}].concat(contextPrompt()?[{role:'system',content:contextPrompt()}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model='openai/gpt-oss-20b'}
