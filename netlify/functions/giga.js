@@ -189,7 +189,8 @@ exports.handler = async (event) => {
     }
 
     const out = await chatRes.text();
-    return { statusCode: chatRes.ok ? 200 : 502, headers: CORS, body: out };
+    // x-upstream-status lets the client tell a rate-limit (429) apart from other errors and apply its retry policy.
+    return { statusCode: chatRes.ok ? 200 : 502, headers: { ...CORS, 'x-upstream-status': String(chatRes.status) }, body: out };
   } catch (e) {
     return res(e.status || 500, { error: 'Ошибка функции: ' + String(e.message || e) });
   }
