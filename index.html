@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-retry-3s-v7">
+<meta name="gtr-version" content="2026-12-25-groq-default-v8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -188,6 +188,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <div class="setgroup">
         <div class="lbl">Провайдер</div>
         <div class="seg">
+          <button id="prov-groq" type="button">Groq</button>
           <button id="prov-giga" type="button">ГигаЧат</button>
           <button id="prov-zai" type="button">Z.ai</button>
           <button id="prov-custom" type="button">Другой API</button>
@@ -202,7 +203,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <button id="custom-save" class="btn" type="button">Сохранить адрес и модель</button>
       </div>
       <div class="setgroup">
-        <div class="lbl">Ключ API (api-ключ ГигаЧата, Z.ai или другого API — под выбранный провайдер)</div>
+        <div class="lbl">Ключ API (api-ключ Groq, ГигаЧата, Z.ai или другого API — под выбранный провайдер)</div>
         <input id="key-in" type="password" placeholder="Вставь ключ…">
         <button id="key-save" class="btn" type="button">Сохранить ключ</button>
         <p class="dgr" id="key-state"></p>
@@ -288,7 +289,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true,voicePick:'milena'}}
+function blank(){return{name:'',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true,voicePick:'milena'}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -304,12 +305,16 @@ function load(){
     var raw=null;
     try{raw=localStorage.getItem(SKEY)}catch(e){raw=null}
     var s=raw?Object.assign(blank(),JSON.parse(raw)):blank();
-    if(!s.keys||typeof s.keys!=='object')s.keys={giga:'',zai:'',custom:''};
+    if(!s.keys||typeof s.keys!=='object')s.keys={groq:'',giga:'',zai:'',custom:''};
+    if(!s.keys.groq)s.keys.groq='';
     if(!s.keys.giga)s.keys.giga='';
     if(!s.keys.zai)s.keys.zai='';
     if(!s.keys.custom)s.keys.custom='';
-    if(!s.provider)s.provider='giga';
-    if(s.apiKey&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;
+    // старый общий ключ переносим к тому провайдеру, что был сохранён
+    if(s.apiKey&&s.provider&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;
+    if(!s.provider)s.provider='groq';
+    // по умолчанию запрос идёт в Groq: если выбран старый провайдер без ключа — переключаем
+    if(s.provider!=='groq'&&!s.keys[s.provider])s.provider='groq';
     if(!s.avatar)s.avatar='';
     if(!s.lastSend)s.lastSend=0;
     if(typeof s.voiceMode!=='boolean')s.voiceMode=true;
@@ -530,8 +535,9 @@ $('tr-add').addEventListener('click',function(){
 });
 
 // --- настройки ---
-function providerName(p){return p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':'другого API')}
+function providerName(p){return p==='groq'?'Groq':(p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':'другого API'))}
 function renderSettings(){
+  $('prov-groq').classList.toggle('act',S.provider==='groq');
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
   $('prov-custom').classList.toggle('act',S.provider==='custom');
@@ -548,6 +554,7 @@ function renderSettings(){
   renderVoiceUI();
   renderAvaUI();
 }
+$('prov-groq').addEventListener('click',function(){S.provider='groq';save();renderSettings()});
 $('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
 $('prov-custom').addEventListener('click',function(){S.provider='custom';save();renderSettings()});
@@ -558,7 +565,7 @@ $('custom-save').addEventListener('click',function(){
 });
 $('key-save').addEventListener('click',function(){
   var v=$('key-in').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');if(!v)return;
-  if(!S.keys)S.keys={giga:'',zai:'',custom:''};
+  if(!S.keys)S.keys={groq:'',giga:'',zai:'',custom:''};
   S.keys[S.provider]=v;S.apiKey=v;save();renderSettings();
 });
 $('name-save').addEventListener('click',function(){
@@ -970,6 +977,7 @@ async function processOne(m){
       var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
+      if(prov==='groq'){b.model='llama-3.1-8b-instant'}
       return b;
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.

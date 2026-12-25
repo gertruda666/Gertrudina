@@ -153,6 +153,39 @@ async function gigaFile(auth, fileId) {
   });
 }
 
+// ---------- Groq (OpenAI-compatible, free tier) ----------
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODEL = 'llama-3.1-8b-instant';
+function squashImages(messages) {
+  return (messages || []).map(msg => {
+    if (!Array.isArray(msg.content)) return msg;
+    const text = msg.content.map(p => {
+      if (p.type === 'text') return p.text || '';
+      if (p.type === 'image_url') return '[к сообщению приложено фото]';
+      return '';
+    }).filter(Boolean).join(' ');
+    return { role: msg.role, content: text };
+  });
+}
+async function callGroq(key, data) {
+  const model = String(data.model || GROQ_MODEL).trim() || GROQ_MODEL;
+  const r = await fetch(GROQ_URL, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: false }),
+  });
+  const out = await r.text();
+  if (r.ok) {
+    return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
+  }
+  const detail = upstreamError(r.status, out);
+  let msg = 'Groq ответил ошибкой (HTTP ' + r.status + ').';
+  if (r.status === 401 || r.status === 403) msg = 'Groq отклонил ключ API. Проверь ключ в Настройках.';
+  else if (r.status === 429) msg = 'Groq: слишком много запросов, лимит бесплатного тарифа. Подожди немного.';
+  else if (detail) msg = 'Ошибка Groq: ' + detail;
+  return json(502, { error: msg, api_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
+}
+
 // ---------- Z.ai ----------
 async function callZai(key, data) {
   const withImages = hasImages(data.messages);
@@ -214,7 +247,7 @@ async function handleApi(request, url) {
   else if (path === '/api/zai') provider = 'zai';
   else if (path === '/api/custom') provider = 'custom';
   if (!provider) return json(400, { error: 'Не указан провайдер.' });
-  if (!['giga', 'zai', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
+  if (!['groq', 'giga', 'zai', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
 
   if (request.method === 'GET' && provider === 'giga') {
     if (!key) return json(400, { error: 'Нет ключа ГигаЧата.' });
@@ -226,6 +259,7 @@ async function handleApi(request, url) {
   if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.' });
   if (!Array.isArray(data.messages) || !data.messages.length) return json(400, { error: 'Пустые сообщения' });
   try {
+    if (provider === 'groq') return await callGroq(key, data);
     if (provider === 'giga') return await callGiga(key, data);
     if (provider === 'zai') return await callZai(key, data);
     return await callCustom(key, data);
