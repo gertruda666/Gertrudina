@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Гертруда</title>
+<style>
+:root{--bg:#151518;--card:#1f1f24;--card2:#26262c;--accent:#7c5cff;--text:#ececf1;--dim:#9a9aa5;--err:#ff6b6b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.5 "PT Sans",Arial,sans-serif}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px}
+input,textarea{font:inherit;color:var(--text);background:var(--card2);border:1px solid #3a3a44;border-radius:12px;padding:10px 12px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--accent)}
+.screen{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-box{background:var(--card);border-radius:20px;padding:28px 22px;max-width:340px;width:100%;text-align:center}
+.face{font-size:52px;line-height:1}
+.login-box h1{font-size:24px;margin:10px 0 4px}
+.login-box .sub{color:var(--dim);margin-bottom:16px}
+.login-box input{margin-bottom:10px;text-align:center}
+.btn{background:var(--accent);color:#fff;padding:11px 16px;width:100%}
+.btn:active{opacity:.8}
+.err{color:var(--err);font-size:14px;margin-top:10px}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #2c2c33;background:var(--card)}
+header .face{font-size:30px}
+header b{font-size:18px}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+section{padding:16px 16px 96px;max-width:640px;margin:0 auto}
+section h2{font-size:20px;margin-bottom:4px}
+section .hint{color:var(--dim);font-size:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;margin-bottom:14px}
+.row .btn{width:auto;flex-shrink:0}
+ul{list-style:none}
+.item{background:var(--card);border:1px solid #2c2c33;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;word-break:break-word}
+.item .x{background:none;color:var(--dim);padding:2px 6px;flex-shrink:0}
+.item .x:hover{color:var(--err)}
+textarea{min-height:90px;resize:vertical;margin-bottom:10px}
+.nav{display:flex;border-top:1px solid #2c2c33;background:var(--card);position:sticky;bottom:0}
+.nav button{flex:1;background:none;color:var(--dim);padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+.nav button.act{color:var(--accent)}
+.nav .ico{font-size:20px}
+.composer{position:sticky;bottom:56px;padding:8px 16px;background:linear-gradient(transparent,var(--bg) 30%)}
+.composer-in{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid #3a3a44;border-radius:16px;padding:8px}
+.composer-in textarea{background:none;border:none;padding:6px;min-height:24px;max-height:120px}
+#send{background:var(--accent);color:#fff;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px}
+#msgs{padding-bottom:4px}
+.bub{max-width:82%;padding:10px 14px;border-radius:16px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
+.bub.me{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.bub.g{background:var(--card2);border-bottom-left-radius:4px}
+.bub.g.err{color:var(--err)}
+.think{color:var(--dim);font-size:14px}
+.setgroup{margin-bottom:22px}
+.setgroup .lbl{color:var(--dim);font-size:14px;margin-bottom:8px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;background:var(--card2);color:var(--text);padding:10px;border:1px solid #3a3a44}
+.seg button.act{background:var(--accent);border-color:var(--accent);color:#fff}
+.danger{background:#3a1d1d;color:var(--err);border:1px solid #6b2b2b}
+.dgr{color:var(--dim);font-size:13px}
+@media (prefers-reduced-motion: reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+
+<div id="login" class="screen">
+  <div class="login-box">
+    <div class="face">🫠</div>
+    <h1>Гертруда</h1>
+    <p class="sub">Вход по паролю</p>
+    <input type="password" id="pwd" placeholder="Пароль" autocomplete="off">
+    <button id="login-btn" class="btn" type="button">Войти</button>
+    <p id="login-err" class="err" hidden>Неверный пароль</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header><div class="face">🫠</div><b>Гертруда</b></header>
+  <main id="main">
+    <section id="tab-chat">
+      <div id="msgs"></div>
+      <div class="composer"><div class="composer-in">
+        <textarea id="inp" rows="1" placeholder="Напиши Гертруде…"></textarea>
+        <button id="send" type="button">↑</button>
+      </div></div>
+    </section>
+    <section id="tab-mem" hidden>
+      <h2>Память</h2>
+      <p class="hint">Что Гертруда должна знать о тебе. Пиши по одному пункту.</p>
+      <div class="row"><input id="mem-in" placeholder="Например: я люблю кофе по утрам"><button id="mem-add" class="btn" type="button">Запомнить</button></div>
+      <ul id="mem-list"></ul>
+      <h2 style="margin-top:26px">Лор из других ИИ</h2>
+      <p class="hint">Вставь переписку или текст целиком — Гертруда будет знать это как свою память о твоей жизни.</p>
+      <textarea id="lore-in" placeholder="Вставь текст…"></textarea>
+      <button id="lore-add" class="btn" type="button">Добавить в лор</button>
+      <ul id="lore-list" style="margin-top:14px"></ul>
+    </section>
+    <section id="tab-diary" hidden>
+      <h2>Дневник</h2>
+      <p class="hint">Записи с датой. Гертруда видит последние записи и помнит их.</p>
+      <textarea id="diary-in" placeholder="Что было сегодня…"></textarea>
+      <button id="diary-add" class="btn" type="button">Записать</button>
+      <div id="diary-list" style="margin-top:14px"></div>
+    </section>
+    <section id="tab-set" hidden>
+      <h2>Настройки</h2>
+      <p class="hint">Провайдер и ключ хранятся только в твоём браузере.</p>
+      <div class="setgroup">
+        <div class="lbl">Провайдер</div>
+        <div class="seg">
+          <button id="prov-giga" type="button">ГигаЧат</button>
+          <button id="prov-zai" type="button">Z.ai</button>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Ключ API (api-ключ ГигаЧата или Z.ai — под выбранный провайдер)</div>
+        <input id="key-in" type="password" placeholder="Вставь ключ…">
+        <button id="key-save" class="btn" type="button">Сохранить ключ</button>
+        <p class="dgr" id="key-state"></p>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Хозяйка</div>
+        <div class="lbl">Как Гертруде тебя звать:</div>
+        <input id="name-in" placeholder="Имя">
+        <button id="name-save" class="btn" type="button">Сохранить имя</button>
+      </div>
+      <div class="setgroup">
+        <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
+        <p class="dgr">Удалит память, лор, дневник и переписку из этого браузера.</p>
+      </div>
+    </section>
+  </main>
+  <nav class="nav">
+    <button data-tab="tab-chat" class="act"><span class="ico">💬</span><span>Важный разговор</span></button>
+    <button data-tab="tab-mem"><span class="ico">🧠</span><span>Память</span></button>
+    <button data-tab="tab-diary"><span class="ico">📖</span><span>Дневник</span></button>
+    <button data-tab="tab-set"><span class="ico">⚙️</span><span>Настройки</span></button>
+  </nav>
+</div>
+
+<script>
+(function(){
+'use strict';
+var PASS='gertruda123';
+var SKEY='gtr_v2';
+function blank(){return{name:'',provider:'giga',apiKey:'',memory:[],lore:[],diary:[],chat:[]}}
+function load(){try{var s=localStorage.getItem(SKEY);return s?Object.assign(blank(),JSON.parse(s)):blank()}catch(e){return blank()}}
+function save(){localStorage.setItem(SKEY,JSON.stringify(S))}
+var S=load();
+
+function $(id){return document.getElementById(id)}
+function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+
+// --- вход ---
+function tryLogin(){
+  var v=$('pwd').value;
+  if(v===PASS){S=load();$('login').hidden=true;$('app').hidden=false;renderAll();}
+  else{$('login-err').hidden=false;var b=$('login-box');
+    if(!b){b=document.querySelector('.login-box')}
+    if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}}
+}
+$('login-btn').addEventListener('click',tryLogin);
+$('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
+
+// --- вкладки ---
+var tabs=['tab-chat','tab-mem','tab-diary','tab-set'];
+function showTab(id){
+  tabs.forEach(function(t){$(t).hidden=(t!==id)});
+  var ns=document.querySelectorAll('.nav button');
+  for(var i=0;i<ns.length;i++){ns[i].classList.toggle('act',ns[i].getAttribute('data-tab')===id)}
+  $('main').scrollTop=$('main').scrollHeight;
+}
+var ns=document.querySelectorAll('.nav button');
+for(var i=0;i<ns.length;i++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(ns[i])}
+
+function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();showTab('tab-chat')}
+
+// --- память ---
+function renderMem(){
+  var ul=$('mem-list');ul.innerHTML='';
+  S.memory.forEach(function(m,ix){
+    var li=document.createElement('li');li.className='item';
+    var sp=document.createElement('span');sp.textContent=m;
+    var x=document.createElement('button');x.className='x';x.textContent='✕';
+    x.addEventListener('click',function(){S.memory.splice(ix,1);save();renderMem()});
+    li.appendChild(sp);li.appendChild(x);ul.appendChild(li);
+  });
+}
+$('mem-add').addEventListener('click',function(){
+  var v=$('mem-in').value.trim();if(!v)return;
+  S.memory.unshift(v);save();$('mem-in').value='';renderMem();
+});
+
+// --- лор ---
+function renderLore(){
+  var ul=$('lore-list');ul.innerHTML='';
+  S.lore.forEach(function(m,ix){
+    var li=document.createElement('li');li.className='item';
+    var sp=document.createElement('span');sp.textContent=m.length>140?m.slice(0,140)+'…':m;sp.style.whiteSpace='pre-wrap';
+    var x=document.createElement('button');x.className='x';x.textContent='✕';
+    x.addEventListener('click',function(){S.lore.splice(ix,1);save();renderLore()});
+    li.appendChild(sp);li.appendChild(x);ul.appendChild(li);
+  });
+}
+$('lore-add').addEventListener('click',function(){
+  var v=$('lore-in').value.trim();if(!v)return;
+  S.lore.unshift(v);save();$('lore-in').value='';renderLore();
+});
+
+// --- дневник ---
+function dstr(d){var p=function(n){return(n<10?'0':'')+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()}
+function renderDiary(){
+  var ul=$('diary-list');ul.innerHTML='';
+  S.diary.forEach(function(m,ix){
+    var li=document.createElement('div');li.className='item';li.style.display='block';
+    var sp=document.createElement('span');sp.textContent=m.text;sp.style.whiteSpace='pre-wrap';
+    var dt=document.createElement('div');dt.className='dgr';dt.textContent=dstr(new Date(m.t));
+    var x=document.createElement('button');x.className='x';x.textContent='✕';
+    x.addEventListener('click',function(){S.diary.splice(ix,1);save();renderDiary()});
+    li.appendChild(x);li.appendChild(dt);li.appendChild(sp);ul.appendChild(li);
+  });
+}
+$('diary-add').addEventListener('click',function(){
+  var v=$('diary-in').value.trim();if(!v)return;
+  S.diary.unshift({t:Date.now(),text:v});save();$('diary-in').value='';renderDiary();
+});
+
+// --- настройки ---
+function renderSettings(){
+  $('prov-giga').classList.toggle('act',S.provider==='giga');
+  $('prov-zai').classList.toggle('act',S.provider==='zai');
+  $('key-in').value='';$('name-in').value=S.name;
+  $('key-state').textContent=S.apiKey?('Ключ сохранён ('+S.apiKey.slice(0,4)+'…)'):'Ключ пока не сохранён';
+}
+$('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
+$('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
+$('key-save').addEventListener('click',function(){
+  var v=$('key-in').value.trim();if(!v)return;
+  S.apiKey=v;save();renderSettings();
+});
+$('name-save').addEventListener('click',function(){
+  S.name=$('name-in').value.trim();save();renderSettings();
+});
+$('wipe').addEventListener('click',function(){
+  if(confirm('Стереть память, лор, дневник и переписку? Отменить нельзя.')){
+    localStorage.removeItem(SKEY);S=blank();save();renderAll();
+  }
+});
+
+// --- чат ---
+function renderChat(){
+  var box=$('msgs');box.innerHTML='';
+  if(!S.chat.length){
+    var d=document.createElement('div');d.className='bub g';
+    d.textContent='Привет'+(S.name?', '+S.name:'')+'. Я Гертруда. Что у тебя происходит?';
+    box.appendChild(d);
+  }
+  S.chat.forEach(function(m){
+    var d=document.createElement('div');
+    d.className='bub '+(m.role==='user'?'me':'g');
+    d.textContent=m.content;
+    box.appendChild(d);
+  });
+  $('main').scrollTop=$('main').scrollHeight;
+}
+function sysPrompt(){
+  var t='Ты — Гертруда, тёплая и прямая собеседница. Говори по-русски, живо и по-человечески.';
+  if(S.name)t+=' Тебя зовут хозяйка: '+S.name+'.';
+  if(S.memory.length)t+='\n\nПамять о ней:\n'+S.memory.map(function(m){return '- '+m}).join('\n');
+  if(S.lore.length)t+='\n\nЛор о её жизни:\n'+S.lore.map(function(m){return '- '+m}).join('\n');
+  var d=S.diary.slice(0,3);
+  if(d.length)t+='\n\nПоследние записи дневника:\n'+d.map(function(m){return '- ['+dstr(new Date(m.t))+'] '+m.text}).join('\n');
+  return t;
+}
+function sendMsg(){
+  var v=$('inp').value.trim();if(!v||S.busy)return;
+  S.chat.push({role:'user',content:v});
+  S.busy=true;save();renderChat();
+  $('inp').value='';$('inp').style.height='auto';
+  var box=$('msgs');
+  var w=document.createElement('div');w.className='bub g think';w.textContent='Гертруда печатает…';
+  box.appendChild(w);$('main').scrollTop=$('main').scrollHeight;
+  var msgs=[{role:'system',content:sysPrompt()}].concat(S.chat.slice(-30));
+  fetch('/api/'+S.provider,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':S.apiKey||''},
+    body:JSON.stringify({messages:msgs})
+  }).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
+  .then(function(r){
+    var ans='Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';
+    if(r.j&&r.j.choices&&r.j.choices[0]&&r.j.choices[0].message)ans=r.j.choices[0].message.content;
+    else if(r.j&&r.j.error)ans='Ошибка: '+(typeof r.j.error==='string'?r.j.error:(r.j.error.message||'сервер ответил ошибкой'));
+    S.chat.push({role:'assistant',content:ans});S.busy=false;save();renderChat();
+  }).catch(function(e){
+    S.chat.push({role:'assistant',content:'Сеть не отвечает ('+e+'). Проверь интернет и попробуй ещё раз.'});
+    S.busy=false;save();renderChat();
+  });
+}
+$('send').addEventListener('click',sendMsg);
+$('inp').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
+$('inp').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'});
+
+// если уже входила — не спрашивать пароль заново
+if(localStorage.getItem('gtr_logged')==='1'&&!location.search.match(/v=/)){}
+$('login-btn').addEventListener('click',function(){try{localStorage.setItem('gtr_logged','1')}catch(e){}});
+if(localStorage.getItem('gtr_logged')==='1'){
+  $('login').hidden=true;$('app').hidden=false;renderAll();
+}
+})();
+</script>
+</body>
+</html>
