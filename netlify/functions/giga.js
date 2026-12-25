@@ -50,6 +50,13 @@ async function getAccessToken(auth) {
   return fetchAccessToken(auth);
 }
 
+function sberKeyProblem(auth) {
+  if (isAccessToken(auth)) return '';
+  if (/\./.test(auth) || /^(sk-|zai)/i.test(auth)) return 'Похоже, сохранён ключ Z.ai, а не ключ ГигаЧата. ГигаЧат не вызывался. Вставь ключ ГигаЧата в Настройках (у каждого провайдера теперь свой ключ).';
+  if (!/^[A-Za-z0-9+/=_-]+$/.test(auth)) return 'Сохранённый ключ не похож на ключ ГигаЧата (или токен). ГигаЧат не вызывался. Проверь ключ в Настройках.';
+  return '';
+}
+
 // Uploads a data-URL image ("data:image/jpeg;base64,...") to GigaChat and returns the file id used in chat messages.
 async function uploadImage(accessToken, dataUrl) {
   const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || '');
@@ -114,6 +121,14 @@ exports.handler = async (event) => {
     const auth = (event.headers['x-api-key'] || event.headers['X-Api-Key'] || '').trim();
     if (!auth) return res(400, { error: 'Нет ключа ГигаЧата. Вставь его в Настройках.' });
 
+    const provider = String(event.headers['x-provider'] || event.headers['X-Provider'] || '').toLowerCase();
+    if (provider && provider !== 'giga') {
+      return res(400, { error: 'Выбран провайдер «' + provider + '», но этот запрос попал к ГигаЧату. ГигаЧат не вызывался. Обнови страницу (Ctrl+F5) и проверь выбор провайдера в Настройках.' });
+    }
+
+    const keyProblem = sberKeyProblem(auth);
+    if (keyProblem) return res(400, { error: keyProblem });
+
     // GET /api/giga?file_id=<id> — proxy for images GigaChat returns in chat (they need the Bearer token to download).
     if (event.httpMethod === 'GET') {
       const fileId = ((event.queryStringParameters || {}).file_id || '').trim();
@@ -143,6 +158,9 @@ exports.handler = async (event) => {
 
     const data = JSON.parse(event.body || '{}');
     if (!data.messages || !data.messages.length) return res(400, { error: 'Пустые сообщения' });
+    if (data.provider && String(data.provider).toLowerCase() !== 'giga') {
+      return res(400, { error: 'Выбран провайдер «' + data.provider + '», но этот запрос попал к ГигаЧату. ГигаЧат не вызывался. Обнови страницу (Ctrl+F5) и проверь выбор провайдера в Настройках.' });
+    }
 
     const prep = await prepareMessages(auth, data.messages);
     // Vision-capable models when an image is attached, otherwise the plain default.
