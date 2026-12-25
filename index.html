@@ -92,6 +92,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .bub.me::after{content:"";position:absolute;right:-7px;bottom:0;width:0;height:0;border-left:8px solid #D9ECFF;border-top:11px solid transparent}
 .bub.g{background:#FFF8E1;color:#3B2E1F;border:1px solid #F1E3BD;border-radius:24px;border-bottom-left-radius:6px}
 .bub.g::after{content:"";position:absolute;left:-7px;bottom:0;width:0;height:0;border-right:8px solid #FFF8E1;border-top:11px solid transparent}
+.copybtn{position:absolute;top:6px;right:6px;border:none;background:rgba(0,0,0,.08);color:var(--dim);font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;cursor:pointer;opacity:0;transition:opacity .15s;z-index:2}
+.bub:hover .copybtn,.copybtn:focus{opacity:1}
+.copybtn:hover{background:rgba(0,0,0,.16);color:var(--text)}
+.mood-switch{display:flex;gap:8px;margin:8px 0}
+.mood-btn{flex:1;padding:12px 8px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:10px;font-weight:600;cursor:pointer;font-size:14px;transition:background .15s,border-color .15s}
+.mood-btn.act{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .typing-status{font-size:12px;color:var(--dim);font-style:italic;margin:-4px 0 10px 44px}
 .bub.g.err{color:var(--err)}
 .btn-new-chat{background-color:#ff6b6b;color:#fff;border:none;padding:8px 16px;border-radius:20px;cursor:pointer;font-size:14px;font-weight:600;transition:background .2s}
@@ -316,6 +322,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <div class="setgroup">
         <div class="lbl">Характер Гертруды</div>
         <div id="pers-sliders"></div>
+        <div class="lbl" style="margin-top:10px">Настроение (главный переключатель)</div>
+        <div id="mood-switch" class="mood-switch">
+          <button type="button" class="mood-btn" data-mood="Хреново">Хреново</button>
+          <button type="button" class="mood-btn" data-mood="Обсираем">Обсираем</button>
+          <button type="button" class="mood-btn" data-mood="Ржем">Ржем</button>
+        </div>
         <div class="lbl" style="margin-top:10px">Переключатели характера</div>
         <div id="pers-toggles"></div>
       </div>
@@ -373,7 +385,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -410,6 +422,7 @@ function load(){
     if(!s.groqModel)s.groqModel='openai/gpt-oss-120b';
     if(!s.theme)s.theme='auto';
     if(!s.bg)s.bg='pink';
+    if(s.mood!=='Хреново'&&s.mood!=='Обсираем'&&s.mood!=='Ржем')s.mood=null;
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'});
     // лор мог сохраниться строкой — приводим к массиву, данные не теряем
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
@@ -833,6 +846,10 @@ function renderPersonality(){
 function renderSettings(){
   renderVersion();
   renderPersonality();
+  (function(){
+    var mood=S.mood||null;
+    document.querySelectorAll('#mood-switch .mood-btn').forEach(function(b){b.classList.toggle('act',b.getAttribute('data-mood')===mood)});
+  })();
   $('prov-groq').classList.toggle('act',S.provider==='groq');
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
@@ -911,6 +928,13 @@ $('init-freq').addEventListener('change',function(){S.initiative.freq=this.value
 $('quiet-start').addEventListener('change',function(){S.initiative.quietStart=this.value;save()});
 $('quiet-end').addEventListener('change',function(){S.initiative.quietEnd=this.value;save()});
 $('tz-save').addEventListener('click',function(){S.tz=$('tz-in').value.trim();save();renderSettings()});
+  document.querySelectorAll('#mood-switch .mood-btn').forEach(function(b){
+    b.addEventListener('click',function(){
+      var md=this.getAttribute('data-mood');
+      S.mood=(S.mood===md)?null:md;
+      save();renderSettings();
+    });
+  });
 if($('theme-sel'))$('theme-sel').addEventListener('change',function(){S.theme=this.value;save();applyTheme()});
 if($('bg-sel'))$('bg-sel').addEventListener('change',function(){S.bg=this.value;save();applyBg();if(this.value==='custom')$('bg-file').click()});
 if($('bg-file'))$('bg-file').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){S.bgImage=rd.result;save();applyBg()};rd.readAsDataURL(f)})
@@ -1130,6 +1154,7 @@ function renderChat(){
       d.className='bub me';
       if(hasContent){var s=document.createElement('span');s.textContent=m.content;d.appendChild(s)}
       if(hasImg){var im=document.createElement('img');im.className='att';im.src=m.img;d.appendChild(im)}
+      if(hasContent){var cbu=document.createElement('button');cbu.className='copybtn';cbu.type='button';cbu.textContent='📋';cbu.title='Копировать';cbu.addEventListener('click',function(e){e.stopPropagation();copyToClipboard(String(m.content||'').replace(/<img[^>]*>/g,'').trim())});d.appendChild(cbu)}
       var rowU=document.createElement('div');rowU.className='grow u';
       if(m.time)rowU.appendChild(timeNode(m.time));
       rowU.appendChild(d);box.appendChild(rowU);
@@ -1139,12 +1164,25 @@ function renderChat(){
       var row=document.createElement('div');row.className='grow';
       var g=document.createElement('div');g.className='bub g';
       renderAssistant(g,m.content||'');
+      if(m.content&&String(m.content).trim()){var cbg=document.createElement('button');cbg.className='copybtn';cbg.type='button';cbg.textContent='📋';cbg.title='Копировать';cbg.addEventListener('click',function(e){e.stopPropagation();copyToClipboard(String(m.content||'').replace(/<img[^>]*>/g,'').trim())});g.appendChild(cbg)}
       row.appendChild(avaNode());row.appendChild(g);
       if(m.time)row.appendChild(timeNode(m.time));
       box.appendChild(row);
     }
   });
   chatBottom();
+}
+function copyToClipboard(text){
+  if(!text)return;
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).catch(function(){fallbackCopy(text)});return}
+  }catch(e){}
+  fallbackCopy(text);
+}
+function fallbackCopy(text){
+  try{
+    var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.left='-9999px';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();document.execCommand('copy');document.body.removeChild(ta);
+  }catch(e){}
 }
 var IMGTAG=/<img\s+src="([^"]+)"[^>]*>/g;
 var imgCache={};
@@ -1172,6 +1210,13 @@ function promptToggles(){
   ensurePers();
   var t=S.personalityToggles||{};
   var lines=[];
+  var mood=S.mood||null;
+  if(mood==='Хреново')lines.push('Тон ответа: сухой, по делу, минимум воды, немного уставший тон.');
+  if(mood==='Обсираем')lines.push('Тон ответа: сарказм, подколки, язвительные комментарии, но в рамках характера Гертруды.');
+  if(mood==='Ржем')lines.push('Тон ответа: расслабленный, много эмодзи, шутки, гиперболы, поток сознания.');
+  if(mood){
+    if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
+  }else{
   if(t.uncensored)lines.push('Ты можешь использовать ненормативную лексику, это уместно в контексте разговора.');
   if(t.canSwearFirst)lines.push('Ты можешь материться первой, если это поддерживает тон.');
   if(t.canArgue)lines.push('Если пользователь в чём-то уверен, ты можешь вежливо, но настойчиво поспорить с ним, приводя свои аргументы.');
@@ -1183,6 +1228,7 @@ function promptToggles(){
   if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
   if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
   if(t.canInitiative)lines.push('Ты можешь проявлять собственную инициативу в разговоре.');
+  }
   if(!lines.length)return '';
   return '\n\nДополнительные правила характера:\n- '+lines.join('\n- ');
 }
@@ -1632,7 +1678,7 @@ function pickVoice(){
 }
 var speechGen=0,ttsAudio=null,ttsUrl=null;
 function stopTtsAudio(){
-  if(ttsAudio){try{ttsAudio.onended=ttsAudio.onerror=null;ttsAudio.pause()}catch(e){}ttsAudio=null}
+  if(ttsAudio){try{ttsAudio.onended=ttsAudio.onerror=null;ttsAudio.src='';ttsAudio.load()}catch(e){}ttsAudio=null}
   if(ttsUrl){try{URL.revokeObjectURL(ttsUrl)}catch(e){}ttsUrl=null}
 }
 function speechCancel(){speechGen++;stopTtsAudio();if(synth){try{synth.cancel()}catch(e){}}}
