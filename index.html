@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-alive-v1">
+<meta name="gtr-version" content="2026-12-25-fast-voice-v2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -80,7 +80,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .imgprev button{background:none;color:var(--dim);padding:4px 8px}
 .bub img.att{max-width:100%;border-radius:10px;margin:4px 0;display:block}
 #send{background:var(--accent);color:var(--accent-ink);font-weight:700;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px;padding:0}
-#msgs{padding-bottom:4px}
+#msgs{padding-bottom:4px;overflow-anchor:none}
 .bub{position:relative;max-width:82%;padding:10px 15px;border-radius:24px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
 .bub.me{background:#D9ECFF;color:#22303F;border-radius:24px;border-bottom-right-radius:6px;margin-left:auto}
 .bub.me::after{content:"";position:absolute;right:-7px;bottom:0;width:0;height:0;border-left:8px solid #D9ECFF;border-top:11px solid transparent}
@@ -718,11 +718,18 @@ function timeNode(t){
   var el=document.createElement('span');el.className='bub-time';el.textContent=t;return el;
 }
 var GREETING='О, явился! Ну давай, рассказывай, что там приключилось, или просто поболтаем про Сидора. Я тут, уши грею.';
-var TYPE_DELAY=40,TYPE_PAUSE=1200,TYPE_LONG=160;
+var TYPE_DELAY=40;
+var scrollRaf=0;
+// прокрутка вниз не чаще одного раза за кадр, чтобы печать не дёргала интерфейс
+function scrollDown(){
+  if(scrollRaf)return;
+  if(typeof requestAnimationFrame!=='function'){var m=$('main');if(m)m.scrollTop=m.scrollHeight;return}
+  scrollRaf=requestAnimationFrame(function(){scrollRaf=0;var m=$('main');if(m)m.scrollTop=m.scrollHeight});
+}
 function newTypingStatus(){
   var el=document.createElement('div');el.className='typing-status';el.textContent='Гертруда печатает... ⌨️';return el;
 }
-// посимвольный вывод ответа; для длинного текста — одна пауза посередине
+// посимвольный вывод ответа: таймеры короткие, прокрутка только если чат был внизу
 function typewrite(el,text,status){
   var full=String(text||'');
   var shown=full.replace(/<img\b[^>]*>/gi,'').replace(/\s+/g,' ').trim();
@@ -733,14 +740,17 @@ function typewrite(el,text,status){
   }
   if(reduce||!shown){finish();return}
   el.textContent='';
-  var i=0,n=shown.length,pauseAt=n>TYPE_LONG?shown.lastIndexOf(' ',Math.floor(n/2)):-1;
-  if(pauseAt<40)pauseAt=-1;
-  var paused=false;
+  var i=0,n=shown.length;
+  var mainEl=$('main');
+  var pin=!mainEl||(mainEl.scrollHeight-mainEl.scrollTop-mainEl.clientHeight)<160;
   function step(){
     if(!el.isConnected)return;
     if(i>=n){finish();return}
-    i++;el.textContent=shown.slice(0,i);chatBottom();
-    if(pauseAt>0&&!paused&&i>=pauseAt){paused=true;setTimeout(step,TYPE_PAUSE);return}
+    i++;el.textContent=shown.slice(0,i);
+    if(pin){
+      if(mainEl&&i%10===0&&(mainEl.scrollHeight-mainEl.scrollTop-mainEl.clientHeight)>400)pin=false;
+      scrollDown();
+    }
     setTimeout(step,TYPE_DELAY);
   }
   step();
@@ -953,7 +963,8 @@ async function processOne(m){
     var problem=providerSetupProblem();
     if(problem){rmBubble(w);openSettingsHint(problem);return}
     var idx=S.chat.indexOf(m);
-    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-30);
+    // последние 8 сообщений (4 реплики туда-обратно) — контекст разговора
+    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-8);
     var buildBody=function(prov){
       var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs};
@@ -1005,6 +1016,7 @@ function sendMsg(){
   var problem=providerSetupProblem();
   if(problem){openSettingsHint(problem);return}
   speechCancel();
+  unlockSpeech();
   var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
   fillStamp(m);
   if(pendingImg)m.img=pendingImg;
@@ -1047,24 +1059,41 @@ $('file').addEventListener('change',function(){
 // --- голос: ввод (push-to-talk) и озвучка ответов ---
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var synth=window.speechSynthesis||null;
-var voices=[],speechUnlocked=false;
-function loadVoices(){if(!synth)return;try{voices=synth.getVoices()||[]}catch(e){voices=[]}}
+var voices=[];
+function logSpeechErr(msg,e){try{console.error('[Гертруда] Озвучка: '+msg,e||'')}catch(_){}}
+if(!synth||typeof SpeechSynthesisUtterance==='undefined')logSpeechErr('speechSynthesis недоступен в этом браузере');
+function loadVoices(){if(!synth)return;try{voices=synth.getVoices()||[]}catch(e){voices=[];logSpeechErr('не удалось получить список голосов',e)}}
 if(synth){
   loadVoices();
   try{if('onvoiceschanged' in synth)synth.onvoiceschanged=loadVoices}catch(e){}
   setTimeout(loadVoices,600);
 }
+// женские и тёплые голоса: ищем по словам female/woman/жен, warm/тёпл, и по женским именам
+var V_FEMALE=/female|woman|girl|жен|девуш|milena|alena|alyona|svetlana|katya|irina|olga|yulia|julia|natal|elena|tatyana|kseniya|sofiya|dariya|vera|мария|милена|алёна|светлана|ирина|ольга|яндекс|yandex/i;
+var V_NATURAL=/natural|expressive|warm|тёпл|тепл|neural|premium|enhanced|нейро/i;
+var V_MALE=/\bmale\b|\bman\b|yuri|юрий|artem|pavel|dmitr|maxim|maksim|dmitry|andrey|sergey|robot|робот/i;
+function voiceText(v){return ((v.name||'')+' '+(v.voiceURI||'')).toLowerCase()}
 function pickVoice(){
   loadVoices();
   var ru=voices.filter(function(v){return /^ru([-_]|$)/i.test(v.lang||'')});
-  if(!ru.length)return null;
-  var warm=/milena|alena|alyona|svetlana|katya|irina|olga|yulia|julia|natal|elena|tatyana|kseniya|sofiya|dariya|vera|мария|милена|алёна|светлана|ирина|ольга|яндекс|yandex|жен|female|woman|google/i;
-  var bad=/robot|робот|synth|male|man\b|yuri|юрий|artem|pavel|dmitr|maxim|maksim|dmitry|andrey|sergey/i;
-  function ok(v){return !bad.test(v.name||'')}
-  var i;
-  for(i=0;i<ru.length;i++){if(ok(ru[i])&&warm.test(ru[i].name||''))return ru[i]}
-  for(i=0;i<ru.length;i++){if(ok(ru[i]))return ru[i]}
-  return ru[0];
+  if(!ru.length){logSpeechErr('в браузере не найден русский голос; всего голосов: '+voices.length);return null}
+  var list=ru.filter(function(v){return !V_MALE.test(voiceText(v))});
+  if(!list.length)list=ru;
+  var female=list.filter(function(v){return V_FEMALE.test(voiceText(v))});
+  var pool=female.length?female:list;
+  function score(v){
+    var t=voiceText(v),s=0;
+    if(V_NATURAL.test(t))s+=20;
+    if(/natural|expressive/i.test(t))s+=10;
+    if(/warm|тёпл|тепл/i.test(t))s+=6;
+    if(/female/i.test(t))s+=4;
+    if(v.localService===false)s+=1;
+    return s;
+  }
+  pool.sort(function(a,b){return score(b)-score(a)});
+  var best=pool[0]||null;
+  try{if(best)console.log('[Гертруда] Голос озвучки: '+best.name+' ('+best.lang+')')}catch(_){}
+  return best;
 }
 var speechGen=0;
 function speechCancel(){speechGen++;if(synth){try{synth.cancel()}catch(e){}}}
@@ -1080,14 +1109,14 @@ function speechChunks(t){
   if(cur)out.push(cur);
   return out;
 }
+// тихий пустой звук по клику: браузеры разрешают озвучку только после действия пользователя
 function unlockSpeech(){
-  if(!synth||speechUnlocked)return;
-  speechUnlocked=true;
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined')return;
   try{
     var u=new SpeechSynthesisUtterance(' ');
     u.lang='ru-RU';u.volume=0;
     synth.speak(u);
-  }catch(e){}
+  }catch(e){logSpeechErr('не удалось разблокировать озвучку',e)}
 }
 function cleanForSpeech(t){
   t=String(t||'');
@@ -1097,8 +1126,18 @@ function cleanForSpeech(t){
   return t.replace(/\s+/g,' ').trim();
 }
 var speakCount=0;
+// ждём, пока браузер отдаст список голосов (иногда он пустой в первые мгновения)
+function whenVoices(cb){
+  if(!synth){cb();return}
+  loadVoices();
+  if(voices.length){cb();return}
+  var done=false,fin=function(){if(done)return;done=true;cb()};
+  try{synth.addEventListener('voiceschanged',function(){loadVoices();if(voices.length)fin()},{once:true})}catch(_){}
+  setTimeout(fin,700);
+}
 function speakReply(text){
-  if(!S.voiceMode||!synth)return;
+  if(!S.voiceMode)return;
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){logSpeechErr('speechSynthesis недоступен, ответ не озвучен');return}
   var t=cleanForSpeech(text);
   if(!t)return;
   t=t.slice(0,3000);
@@ -1109,23 +1148,29 @@ function speakReply(text){
   }
   var chunks=speechChunks(t);
   if(!chunks.length)return;
-  var v=pickVoice();
   speechCancel();
-  var gen=speechGen,idx=0;
-  try{
+  var gen=speechGen;
+  whenVoices(function(){
+    if(gen!==speechGen)return;
+    var v=pickVoice(),idx=0;
     function next(){
       if(gen!==speechGen||idx>=chunks.length)return;
-      var u=new SpeechSynthesisUtterance(chunks[idx++]);
-      u.lang='ru-RU';u.rate=0.95;u.pitch=1.05;
-      if(v)u.voice=v;
-      u.onend=function(){
-        if(gen!==speechGen||idx>=chunks.length)return;
-        setTimeout(next,500+Math.round(Math.random()*500));
-      };
-      synth.speak(u);
+      try{
+        var u=new SpeechSynthesisUtterance(chunks[idx++]);
+        u.lang=(v&&v.lang)||'ru-RU';u.rate=0.95;u.pitch=1.05;
+        if(v)u.voice=v;
+        u.onerror=function(e){logSpeechErr('ошибка произнесения фразы',(e&&e.error)||e)};
+        u.onend=function(){
+          if(gen!==speechGen||idx>=chunks.length)return;
+          setTimeout(next,300+Math.round(Math.random()*300));
+        };
+        if(synth.paused){try{synth.resume()}catch(_){}}
+        synth.speak(u);
+      }catch(e){logSpeechErr('synth.speak упал',e)}
     }
-    next();
-  }catch(e){}
+    // маленькая задержка после cancel(): Chrome иначе иногда глотает первую фразу
+    setTimeout(next,60);
+  });
 }
 function renderVoiceUI(){
   $('mic').hidden=!(SR&&S.voiceMode!==false);

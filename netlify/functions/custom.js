@@ -47,7 +47,7 @@ exports.handler = async (event) => {
           'Authorization': 'Bearer ' + key,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model, messages: data.messages, temperature: 0.35 }),
+        body: JSON.stringify({ model, messages: data.messages, temperature: 0.55 }),
       });
     } catch (e) {
       return res(502, { error: 'Не вышло соединиться с ' + baseUrl + '. Проверь адрес API в Настройках и свой интернет.' });

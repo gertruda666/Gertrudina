@@ -118,7 +118,7 @@ async function callGiga(auth, data, headers) {
   const send = (token, model) => fetch(GIGA_BASE + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: prep.messages, temperature: 0.35 }),
+    body: JSON.stringify({ model, messages: prep.messages, temperature: 0.55 }),
   });
   let r = await send(prep.token, models[0]);
   if (r.status === 401 && !isAccessToken(auth)) {
@@ -160,7 +160,7 @@ async function callZai(key, data) {
   const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.35, max_tokens: 2048, stream: false }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55, max_tokens: 2048, stream: false }),
   });
   const out = await r.text();
   if (r.ok) {
@@ -189,7 +189,7 @@ async function callCustom(key, data) {
   const r = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.35 }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55 }),
   });
   const out = await r.text();
   if (r.ok) {
