@@ -122,6 +122,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .avabig{width:64px;height:64px;font-size:32px}
 .ava-btns{display:flex;flex-direction:column;gap:8px}
 .ava-btns .btn{width:auto;padding:9px 14px}
+.ver-badge{font-size:11px;color:var(--dim,#888);background:rgba(0,0,0,.07);padding:2px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;font-weight:400}
 @media (prefers-reduced-motion: reduce){.shake{animation:none}#mic.rec{animation:none}}
 </style>
 </head>
@@ -139,7 +140,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 </div>
 
 <div id="app" hidden>
-  <header><div class="face" id="hface">🎀</div><b>Гертруда</b></header>
+  <header><div class="face" id="hface">🎀</div><b>Гертруда</b><span class="ver-badge" id="ver-badge"></span></header>
   <div id="store-warn" class="storewarn" hidden></div>
   <main id="main">
     <section id="tab-chat">
@@ -260,6 +261,10 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
             <button id="backup-no" class="btn" type="button">Отмена</button>
           </div>
         </div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Версия промпта</div>
+        <p class="dgr" style="margin:0" id="prompt-version"></p>
       </div>
       <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
@@ -549,7 +554,19 @@ $('tr-add').addEventListener('click',function(){
 
 // --- настройки ---
 function providerName(p){return p==='groq'?'Groq':(p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':'другого API'))}
+function promptVersion(){
+  var m=document.querySelector('meta[name="gtr-version"]');
+  var v=m?String(m.getAttribute('content')||''):'';
+  var mm=v.match(/v(\d+)$/);
+  return mm?('v'+mm[1]):v;
+}
+function renderVersion(){
+  var v=promptVersion();
+  var b=$('ver-badge');if(b)b.textContent=v;
+  var p=$('prompt-version');if(p)p.textContent=v;
+}
 function renderSettings(){
+  renderVersion();
   $('prov-groq').classList.toggle('act',S.provider==='groq');
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
