@@ -23,7 +23,7 @@ async function fetchAccessToken(apiKey) {
   const tokRes = await fetch('https://ngw.devices.sberbank.ru:9443/api/v2/oauth', {
     method: 'POST',
     headers: {
-      'Authorization': apiKey,
+      'Authorization': 'Basic ' + apiKey,
       'RqUID': crypto.randomUUID(),
       'Content-Type': 'application/x-www-form-urlencoded',
     },
