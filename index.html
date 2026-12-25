@@ -1178,7 +1178,7 @@ function promptToggles(){
   if(t.canTease)lines.push('Ты можешь подкалывать пользователя дружески.');
   if(t.canChangeTopic)lines.push('Ты можешь сама менять тему разговора.');
   if(t.canReturnStories)lines.push('Ты можешь возвращаться к старым историям пользователя.');
-  if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 3 пузырьков), разделяя их маркером <<<MSG>>> или <NEXT>.');
+  if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
   if(t.canLowercase)lines.push('Ты можешь писать с маленькой буквы.');
   if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
   if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
@@ -1453,10 +1453,10 @@ async function processOne(m){
     if(isOk(res)&&answerText(res)){
       rmBubble(w);w=null;
       var rawAns=extractAnswer(res);
-      var splitParts=String(rawAns).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,3);
+      var splitParts=String(rawAns).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
       if(splitParts.length>1&&(S.personalityToggles&&S.personalityToggles.canMultiMsg!==false)){
         for(var spi=0;spi<splitParts.length;spi++){
-          if(spi>0){var tw=thinkBubble();await wait(Math.min(1500,300+splitParts[spi].length*12));rmBubble(tw)}
+          if(spi>0){var tw=thinkBubble();await wait(400);rmBubble(tw)}
           addAssistant(splitParts[spi],spi===splitParts.length-1);
         }
       }else{
