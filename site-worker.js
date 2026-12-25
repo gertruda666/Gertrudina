@@ -376,7 +376,16 @@ function ttsSecMsGec() {
   ttsCs64(payload, digest).forEach((w, i) => dv.setUint32(i * 4, w, true));
   return ttsHex(cs) + '-' + ttsHex(digest);
 }
-function ttsStamp() { return new Date().toISOString().replace(/[-:.]/g, '').slice(0, -1); }
+function ttsStamp() {
+  // формат как в edge-tts: "Fri Dec 25 2026 13:16:00 GMT+0000 (Coordinated Universal Time)"
+  const d = new Date();
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const mons = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p = n => String(n).padStart(2, '0');
+  return days[d.getUTCDay()] + ' ' + mons[d.getUTCMonth()] + ' ' + p(d.getUTCDate()) + ' ' + d.getUTCFullYear() +
+    ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) +
+    ' GMT+0000 (Coordinated Universal Time)';
+}
 function ttsFrame(headers, body) {
   const h = Object.assign({ 'X-Timestamp': ttsStamp() }, headers);
   return Object.keys(h).map(k => k + ':' + h[k]).join('\r\n') + '\r\n\r\n' + body;
@@ -401,6 +410,7 @@ async function edgeTts(text, voiceName) {
       'Accept-Language': 'en-US,en;q=0.9',
       'Cache-Control': 'no-cache',
       'Pragma': 'no-cache',
+      'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
       'Sec-WebSocket-Version': '13',
       'Upgrade': 'websocket',
       'Cookie': 'muid=' + ttsMuId() + ';',
@@ -415,13 +425,16 @@ async function edgeTts(text, voiceName) {
   return await new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0, settled = false;
+    const paths = [];
+    let closeInfo = '';
     const finish = (err) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       try { ws.close(); } catch (_) {}
-      if (err) reject(err);
-      else if (!total) reject(new Error('Edge TTS: пришло пустое аудио'));
+      const dbg = ' [пути: ' + (paths.join(',') || 'нет') + (closeInfo ? '; ' + closeInfo : '') + ']';
+      if (err) reject(new Error(err.message + dbg));
+      else if (!total) reject(new Error('Edge TTS: пришло пустое аудио' + dbg));
       else {
         const out = new Uint8Array(total);
         let off = 0;
@@ -430,16 +443,7 @@ async function edgeTts(text, voiceName) {
       }
     };
     const timer = setTimeout(() => finish(new Error('Edge TTS: таймаут')), 25000);
-    ws.addEventListener('message', ev => {
-      const d = ev.data;
-      if (typeof d === 'string') {
-        if (d.indexOf('Path:turn.end') >= 0) finish();
-        return;
-      }
-      let bytes;
-      if (d instanceof ArrayBuffer) bytes = new Uint8Array(d);
-      else if (ArrayBuffer.isView(d)) bytes = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
-      else return;
+    const handleBinary = (bytes) => {
       if (bytes.length < 2) return;
       const hl = (bytes[0] << 8) | bytes[1];
       if (bytes.length < 2 + hl) return;
@@ -447,13 +451,31 @@ async function edgeTts(text, voiceName) {
       if (headerText.indexOf('Path:audio') < 0) return;
       const body = bytes.slice(2 + hl);
       if (body.length) { chunks.push(body); total += body.length; }
+    };
+    ws.addEventListener('message', ev => {
+      const d = ev.data;
+      if (typeof d === 'string') {
+        const m = /Path:([^\r\n]+)/.exec(d);
+        if (m) paths.push(m[1].trim());
+        if (d.indexOf('turn.end') >= 0) finish();
+        return;
+      }
+      if (d instanceof ArrayBuffer) handleBinary(new Uint8Array(d));
+      else if (ArrayBuffer.isView(d)) handleBinary(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+      else if (typeof Blob !== 'undefined' && d instanceof Blob) d.arrayBuffer().then(b => handleBinary(new Uint8Array(b))).catch(() => {});
     });
-    ws.addEventListener('close', () => finish(total ? null : new Error('Edge TTS: соединение закрыто без аудио')));
-    ws.addEventListener('error', () => finish(new Error('Edge TTS: ошибка соединения')));
+    ws.addEventListener('close', ev => {
+      closeInfo = 'close ' + (ev && ev.code) + ' ' + (ev && ev.reason || '');
+      finish(total ? null : new Error('Edge TTS: соединение закрыто без аудио'));
+    });
+    ws.addEventListener('error', ev => {
+      closeInfo = 'error ' + (ev && ev.message || '');
+      finish(new Error('Edge TTS: ошибка соединения'));
+    });
     const cfg = JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } });
     const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voiceName + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + escapeXmlTts(text) + '</prosody></voice></speak>';
-    ws.send(ttsFrame({ 'Content-Type': 'application/json; charset=utf-8', 'Path': 'speech.config' }, cfg));
-    ws.send(ttsFrame({ 'X-RequestId': requestId, 'Content-Type': 'application/ssml+xml', 'Path': 'ssml' }, ssml));
+    ws.send('X-Timestamp:' + ttsStamp() + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' + cfg + '\r\n');
+    ws.send('X-RequestId:' + requestId + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + ttsStamp() + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
   });
 }
 async function handleTts(request) {
@@ -464,21 +486,27 @@ async function handleTts(request) {
   if (!text) return json(400, { error: 'Нет текста для озвучки.' });
   if (text.length > 3000) return json(400, { error: 'Текст длиннее 3000 символов.' });
   const voice = TTS_VOICES[data.voice] ? data.voice : 'ru-RU-SvetlanaNeural';
-  try {
-    const mp3 = await edgeTts(text, TTS_VOICES[voice]);
-    return new Response(mp3, {
-      status: 200,
-      headers: {
-        ...CORS,
-        'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'no-store',
-        'x-tts-voice': voice,
-      },
-    });
-  } catch (e) {
-    const m = String(e && e.message || e);
-    return json(502, { error: 'Не вышло озвучить: ' + m, detail: m });
+  // Edge иногда рвёт соединение без аудио — пробуем до 3 раз с короткой паузой
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const mp3 = await edgeTts(text, TTS_VOICES[voice]);
+      return new Response(mp3, {
+        status: 200,
+        headers: {
+          ...CORS,
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'no-store',
+          'x-tts-voice': voice,
+        },
+      });
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+    }
   }
+  const m = String(lastErr && lastErr.message || lastErr);
+  return json(502, { error: 'Не вышло озвучить: ' + m, detail: m });
 }
 
 async function handleApi(request, url) {
