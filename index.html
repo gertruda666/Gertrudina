@@ -328,7 +328,7 @@ function renderSettings(){
 $('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
 $('key-save').addEventListener('click',function(){
-  var v=$('key-in').value.trim();if(!v)return;
+  var v=$('key-in').value.replace(/^["'\s]+|["'\s]+$/g,'');if(!v)return;
   S.apiKey=v;save();renderSettings();
 });
 $('name-save').addEventListener('click',function(){
