@@ -176,9 +176,10 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 'use strict';
 var PASS='gertruda123';
 var SKEY='gtr_v2';
-function blank(){return{name:'',provider:'giga',apiKey:'',memory:[],lore:[],diary:[],chat:[],trackers:[]}}
-function load(){try{var s=localStorage.getItem(SKEY);return s?Object.assign(blank(),JSON.parse(s)):blank()}catch(e){return blank()}}
+function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:''},memory:[],lore:[],diary:[],chat:[],trackers:[]}}
+function load(){try{var s=localStorage.getItem(SKEY);s=s?Object.assign(blank(),JSON.parse(s)):blank();if(!s.keys)s.keys={giga:'',zai:''};if(s.apiKey&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;return s}catch(e){return blank()}}
 function save(){localStorage.setItem(SKEY,JSON.stringify(S))}
+function keyFor(p){return (S.keys&&S.keys[p])||''}
 var S=load();
 
 function $(id){return document.getElementById(id)}
@@ -323,13 +324,15 @@ function renderSettings(){
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
   $('key-in').value='';$('name-in').value=S.name;
-  $('key-state').textContent=S.apiKey?('Ключ сохранён ('+S.apiKey.slice(0,4)+'…)'):'Ключ пока не сохранён';
+  var kn=S.provider==='giga'?'ГигаЧата':'Z.ai';
+  $('key-state').textContent=keyFor(S.provider)?('Ключ '+kn+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+kn+' пока не сохранён';
 }
 $('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
 $('key-save').addEventListener('click',function(){
   var v=$('key-in').value.replace(/^["'\s]+|["'\s]+$/g,'');if(!v)return;
-  S.apiKey=v;save();renderSettings();
+  if(!S.keys)S.keys={giga:'',zai:''};
+  S.keys[S.provider]=v;S.apiKey=v;save();renderSettings();
 });
 $('name-save').addEventListener('click',function(){
   S.name=$('name-in').value.trim();save();renderSettings();
@@ -376,7 +379,7 @@ function gigaImg(container,id){
   var im=document.createElement('img');im.className='att';im.alt='картинка от Гертруды';
   container.appendChild(im);
   if(imgCache[id]){im.src=imgCache[id];return}
-  fetch('/api/giga?file_id='+encodeURIComponent(id),{headers:{'x-api-key':S.apiKey||''}})
+  fetch('/api/giga?file_id='+encodeURIComponent(id),{headers:{'x-api-key':keyFor('giga'),'x-provider':'giga'}})
     .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.blob()})
     .then(function(b){var u=URL.createObjectURL(b);imgCache[id]=u;im.src=u})
     .catch(function(){im.alt='картинка не загрузилась'});
@@ -419,10 +422,16 @@ function sendMsg(){
   box.appendChild(w);$('main').scrollTop=$('main').scrollHeight;
   var hist=S.chat.slice(-30);
   var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(m,i){return apiMsg(m,i===hist.length-1)}));
+  var key=keyFor(S.provider);
+  if(!key){
+    var kn=S.provider==='giga'?'ГигаЧата':'Z.ai';
+    S.chat.push({role:'assistant',content:'Нет ключа '+kn+'. Открой Настройки и вставь ключ — у каждого провайдера свой.'});
+    S.busy=false;save();renderChat();return;
+  }
   fetch('/api/'+S.provider,{
     method:'POST',
-    headers:{'Content-Type':'application/json','x-api-key':S.apiKey||''},
-    body:JSON.stringify({messages:msgs})
+    headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':S.provider},
+    body:JSON.stringify({provider:S.provider,messages:msgs})
   }).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
   .then(function(r){
     var ans='Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';
