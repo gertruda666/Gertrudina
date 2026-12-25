@@ -7,6 +7,7 @@
 <style>
 :root{--bg:#151518;--card:#1f1f24;--card2:#26262c;--accent:#7c5cff;--text:#ececf1;--dim:#9a9aa5;--err:#ff6b6b}
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font:16px/1.5 "PT Sans",Arial,sans-serif}
 button{font:inherit;cursor:pointer;border:none;border-radius:12px}
@@ -45,7 +46,15 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .composer{position:sticky;bottom:56px;padding:8px 16px;background:linear-gradient(transparent,var(--bg) 30%)}
 .composer-in{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid #3a3a44;border-radius:16px;padding:8px}
 .composer-in textarea{background:none;border:none;padding:6px;min-height:24px;max-height:120px}
-#send{background:var(--accent);color:#fff;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px}
+#clip,#mic{background:var(--card2);color:var(--text);width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px;padding:0}
+#mic.rec{background:#5c2323;color:#ff9d9d;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.imgprev{display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--card);border:1px solid #3a3a44;border-radius:12px;padding:6px 10px}
+.imgprev img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.imgprev span{flex:1;font-size:14px;color:var(--dim)}
+.imgprev button{background:none;color:var(--dim);padding:4px 8px}
+.bub img.att{max-width:100%;border-radius:10px;margin:4px 0;display:block}
+#send{background:var(--accent);color:#fff;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px;padding:0}
 #msgs{padding-bottom:4px}
 .bub{max-width:82%;padding:10px 14px;border-radius:16px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
 .bub.me{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
@@ -59,6 +68,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .seg button.act{background:var(--accent);border-color:var(--accent);color:#fff}
 .danger{background:#3a1d1d;color:var(--err);border:1px solid #6b2b2b}
 .dgr{color:var(--dim);font-size:13px}
+.trcount{font-size:22px;font-weight:bold}
+.tr-plus{background:var(--accent);color:#fff;padding:8px 14px;flex-shrink:0}
+.tr-week{display:flex;gap:4px;align-items:flex-end;height:52px;margin:10px 0 2px}
+.tr-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:100%}
+.tr-bar{width:100%;max-width:26px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}
+.tr-day{font-size:10px;color:var(--dim)}
 @media (prefers-reduced-motion: reduce){.shake{animation:none}}
 </style>
 </head>
@@ -80,10 +95,20 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
   <main id="main">
     <section id="tab-chat">
       <div id="msgs"></div>
-      <div class="composer"><div class="composer-in">
-        <textarea id="inp" rows="1" placeholder="Напиши Гертруде…"></textarea>
-        <button id="send" type="button">↑</button>
-      </div></div>
+      <div class="composer">
+        <div id="imgprev" class="imgprev" hidden>
+          <img id="imgprev-img" alt="выбранное фото">
+          <span>Фото прикреплено</span>
+          <button id="imgprev-x" type="button">✕</button>
+        </div>
+        <div class="composer-in">
+          <button id="clip" type="button" title="Прикрепить фото">📎</button>
+          <input type="file" id="file" accept="image/*" hidden>
+          <textarea id="inp" rows="1" placeholder="Напиши Гертруде…"></textarea>
+          <button id="mic" type="button" title="Голосом" hidden>🎙️</button>
+          <button id="send" type="button">↑</button>
+        </div>
+      </div>
     </section>
     <section id="tab-mem" hidden>
       <h2>Память</h2>
@@ -102,6 +127,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <textarea id="diary-in" placeholder="Что было сегодня…"></textarea>
       <button id="diary-add" class="btn" type="button">Записать</button>
       <div id="diary-list" style="margin-top:14px"></div>
+    </section>
+    <section id="tab-tr" hidden>
+      <h2>Трекеры</h2>
+      <p class="hint">Свои привычки: вода, сон, настроение… Отмечай каждый день — Гертруда видит это, когда отвечает.</p>
+      <div class="row"><input id="tr-in" placeholder="Например: вода"><button id="tr-add" class="btn" type="button">Создать</button></div>
+      <div id="tr-list"></div>
     </section>
     <section id="tab-set" hidden>
       <h2>Настройки</h2>
@@ -127,7 +158,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
-        <p class="dgr">Удалит память, лор, дневник и переписку из этого браузера.</p>
+        <p class="dgr">Удалит память, лор, дневник, трекеры и переписку из этого браузера.</p>
       </div>
     </section>
   </main>
@@ -136,6 +167,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-mem"><span class="ico">🧠</span><span>Память</span></button>
     <button data-tab="tab-diary"><span class="ico">📖</span><span>Дневник</span></button>
     <button data-tab="tab-set"><span class="ico">⚙️</span><span>Настройки</span></button>
+    <button data-tab="tab-tr"><span class="ico">📊</span><span>Трекеры</span></button>
   </nav>
 </div>
 
@@ -144,7 +176,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 'use strict';
 var PASS='gertruda123';
 var SKEY='gtr_v2';
-function blank(){return{name:'',provider:'giga',apiKey:'',memory:[],lore:[],diary:[],chat:[]}}
+function blank(){return{name:'',provider:'giga',apiKey:'',memory:[],lore:[],diary:[],chat:[],trackers:[]}}
 function load(){try{var s=localStorage.getItem(SKEY);return s?Object.assign(blank(),JSON.parse(s)):blank()}catch(e){return blank()}}
 function save(){localStorage.setItem(SKEY,JSON.stringify(S))}
 var S=load();
@@ -164,7 +196,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-diary','tab-set'];
+var tabs=['tab-chat','tab-mem','tab-diary','tab-set','tab-tr'];
 function showTab(id){
   tabs.forEach(function(t){$(t).hidden=(t!==id)});
   var ns=document.querySelectorAll('.nav button');
@@ -174,7 +206,7 @@ function showTab(id){
 var ns=document.querySelectorAll('.nav button');
 for(var i=0;i<ns.length;i++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(ns[i])}
 
-function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderTr();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -226,6 +258,66 @@ $('diary-add').addEventListener('click',function(){
   S.diary.unshift({t:Date.now(),text:v});save();$('diary-in').value='';renderDiary();
 });
 
+// --- трекеры ---
+function dayKey(d){d=d||new Date();var p=function(n){return(n<10?'0':'')+n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function todayKey(){return dayKey(new Date())}
+function weekCounts(logs){
+  var out=[];
+  for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);out.push(logs[dayKey(d)]||0)}
+  return out;
+}
+function renderTr(){
+  var box=$('tr-list');box.innerHTML='';
+  if(!S.trackers.length){
+    var e=document.createElement('p');e.className='dgr';e.textContent='Пока пусто. Создай первый трекер — например «вода» или «сон».';
+    box.appendChild(e);return;
+  }
+  S.trackers.forEach(function(tr,ix){
+    if(!tr.logs)tr.logs={};
+    var card=document.createElement('div');card.className='item';card.style.display='block';
+    var head=document.createElement('div');head.style.cssText='display:flex;align-items:center;gap:8px';
+    var nm=document.createElement('b');nm.textContent=tr.name;
+    var sp=document.createElement('span');sp.style.cssText='flex:1';
+    var cnt=tr.logs[todayKey()]||0;
+    var big=document.createElement('span');big.className='trcount';big.textContent=cnt;
+    var plus=document.createElement('button');plus.className='tr-plus';plus.type='button';plus.textContent='+ Отметить';
+    plus.addEventListener('click',function(){var k=todayKey();tr.logs[k]=(tr.logs[k]||0)+1;save();renderTr()});
+    var x=document.createElement('button');x.className='x';x.textContent='✕';
+    x.addEventListener('click',function(){
+      if(confirm('Удалить трекер «'+tr.name+'» и все его отметки?')){S.trackers.splice(ix,1);save();renderTr()}
+    });
+    head.appendChild(nm);head.appendChild(sp);head.appendChild(big);head.appendChild(plus);head.appendChild(x);
+    card.appendChild(head);
+    card.appendChild(weekChart(tr));
+    box.appendChild(card);
+  });
+}
+function weekChart(tr){
+  var wrap=document.createElement('div');
+  var counts=weekCounts(tr.logs);
+  var days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+  var labels=[],max=1;
+  for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()-(6-i));labels.push(days[d.getDay()]);if(counts[i]>max)max=counts[i]}
+  var row=document.createElement('div');row.className='tr-week';
+  counts.forEach(function(c,i){
+    var col=document.createElement('div');col.className='tr-col';
+    var bar=document.createElement('div');bar.className='tr-bar';bar.style.height=Math.max(2,Math.round(c/max*36))+'px';
+    bar.title=c+' '+tr.name;
+    var dl=document.createElement('div');dl.className='tr-day';dl.textContent=labels[i];
+    col.appendChild(bar);col.appendChild(dl);row.appendChild(col);
+  });
+  var sum=0;counts.forEach(function(c){sum+=c});
+  var txt=document.createElement('div');txt.className='dgr';txt.textContent='За неделю: '+sum+(counts[6]?' · сегодня '+counts[6]:'');
+  wrap.appendChild(row);wrap.appendChild(txt);
+  return wrap;
+}
+$('tr-add').addEventListener('click',function(){
+  var v=$('tr-in').value.trim();if(!v)return;
+  var dup=S.trackers.some(function(t){return t.name===v});
+  if(!dup){S.trackers.push({name:v,logs:{}});save()}
+  $('tr-in').value='';renderTr();
+});
+
 // --- настройки ---
 function renderSettings(){
   $('prov-giga').classList.toggle('act',S.provider==='giga');
@@ -243,7 +335,7 @@ $('name-save').addEventListener('click',function(){
   S.name=$('name-in').value.trim();save();renderSettings();
 });
 $('wipe').addEventListener('click',function(){
-  if(confirm('Стереть память, лор, дневник и переписку? Отменить нельзя.')){
+    if(confirm('Стереть память, лор, дневник, трекеры и переписку? Отменить нельзя.')){
     localStorage.removeItem(SKEY);S=blank();save();renderAll();
   }
 });
@@ -259,10 +351,35 @@ function renderChat(){
   S.chat.forEach(function(m){
     var d=document.createElement('div');
     d.className='bub '+(m.role==='user'?'me':'g');
-    d.textContent=m.content;
+    if(m.role==='user'){
+      if(m.content){var s=document.createElement('span');s.textContent=m.content;d.appendChild(s)}
+      if(m.img){var im=document.createElement('img');im.className='att';im.src=m.img;d.appendChild(im)}
+    }else{
+      renderAssistant(d,m.content||'');
+    }
     box.appendChild(d);
   });
   $('main').scrollTop=$('main').scrollHeight;
+}
+var IMGTAG=/<img\s+src="([^"]+)"[^>]*>/g;
+var imgCache={};
+function renderAssistant(d,text){
+  var idx=0,mm;IMGTAG.lastIndex=0;
+  while((mm=IMGTAG.exec(text))){
+    if(mm.index>idx){var s=document.createElement('span');s.textContent=text.slice(idx,mm.index);d.appendChild(s)}
+    gigaImg(d,mm[1]);
+    idx=IMGTAG.lastIndex;
+  }
+  if(idx<text.length){var s2=document.createElement('span');s2.textContent=text.slice(idx);d.appendChild(s2)}
+}
+function gigaImg(container,id){
+  var im=document.createElement('img');im.className='att';im.alt='картинка от Гертруды';
+  container.appendChild(im);
+  if(imgCache[id]){im.src=imgCache[id];return}
+  fetch('/api/giga?file_id='+encodeURIComponent(id),{headers:{'x-api-key':S.apiKey||''}})
+    .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.blob()})
+    .then(function(b){var u=URL.createObjectURL(b);imgCache[id]=u;im.src=u})
+    .catch(function(){im.alt='картинка не загрузилась'});
 }
 function sysPrompt(){
   var t='Ты — Гертруда, тёплая и прямая собеседница. Говори по-русски, живо и по-человечески.';
@@ -271,17 +388,37 @@ function sysPrompt(){
   if(S.lore.length)t+='\n\nЛор о её жизни:\n'+S.lore.map(function(m){return '- '+m}).join('\n');
   var d=S.diary.slice(0,3);
   if(d.length)t+='\n\nПоследние записи дневника:\n'+d.map(function(m){return '- ['+dstr(new Date(m.t))+'] '+m.text}).join('\n');
+  if(S.trackers.length){
+    var lines=S.trackers.map(function(tr){
+      var c=weekCounts(tr.logs||{});
+      return '- '+tr.name+': сегодня '+c[6]+', за последние 7 дней (от старых к сегодняшнему): '+c.join(', ');
+    });
+    t+='\n\nЕё трекеры привычек:\n'+lines.join('\n');
+  }
   return t;
 }
+function apiMsg(m,isLast){
+  var text=m.content||'';
+  if(m.img){
+    if(isLast)return{role:m.role,content:[{type:'text',text:text},{type:'image_url',image_url:{url:m.img}}]};
+    return{role:m.role,content:text+' [к сообщению было приложено фото]'};
+  }
+  return{role:m.role,content:text};
+}
 function sendMsg(){
-  var v=$('inp').value.trim();if(!v||S.busy)return;
-  S.chat.push({role:'user',content:v});
+  if(S.busy)return;
+  var v=$('inp').value.trim();
+  if(!v&&!pendingImg)return;
+  var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
+  if(pendingImg)m.img=pendingImg;
+  S.chat.push(m);
   S.busy=true;save();renderChat();
-  $('inp').value='';$('inp').style.height='auto';
+  $('inp').value='';autoGrow();clearImg();
   var box=$('msgs');
   var w=document.createElement('div');w.className='bub g think';w.textContent='Гертруда печатает…';
   box.appendChild(w);$('main').scrollTop=$('main').scrollHeight;
-  var msgs=[{role:'system',content:sysPrompt()}].concat(S.chat.slice(-30));
+  var hist=S.chat.slice(-30);
+  var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(m,i){return apiMsg(m,i===hist.length-1)}));
   fetch('/api/'+S.provider,{
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':S.apiKey||''},
@@ -298,8 +435,58 @@ function sendMsg(){
   });
 }
 $('send').addEventListener('click',sendMsg);
+function autoGrow(){var i=$('inp');i.style.height='auto';i.style.height=Math.min(i.scrollHeight,120)+'px'}
 $('inp').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
-$('inp').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'});
+$('inp').addEventListener('input',autoGrow);
+
+// --- фото ---
+var pendingImg=null;
+function clearImg(){pendingImg=null;$('imgprev').hidden=true;$('imgprev-img').src=''}
+$('clip').addEventListener('click',function(){$('file').click()});
+$('imgprev-x').addEventListener('click',clearImg);
+$('file').addEventListener('change',function(){
+  var f=this.files&&this.files[0];this.value='';
+  if(!f||!/^image\//.test(f.type)){pendingImg=null;$('imgprev').hidden=true;return}
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var max=1024,w=im.width,h=im.height;
+      if(w>max||h>max){var k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      cv.getContext('2d').drawImage(im,0,0,w,h);
+      pendingImg=cv.toDataURL('image/jpeg',0.85);
+      $('imgprev-img').src=pendingImg;$('imgprev').hidden=false;
+    };
+    im.onerror=function(){pendingImg=null;$('imgprev').hidden=true};
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+});
+
+// --- голос ---
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var rec=null,recOn=false,recText='';
+if(SR){
+  $('mic').hidden=false;
+  $('mic').addEventListener('click',function(){
+    if(recOn){try{rec.stop()}catch(e){}return}
+    rec=new SR();
+    rec.lang='ru-RU';rec.interimResults=true;rec.maxAlternatives=1;
+    recText='';
+    rec.onresult=function(e){
+      var s='';
+      for(var i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;
+      recText=s;$('inp').value=s;autoGrow();
+    };
+    rec.onend=function(){
+      recOn=false;$('mic').classList.remove('rec');
+      if(recText&&recText.trim())sendMsg();
+    };
+    rec.onerror=function(){recOn=false;$('mic').classList.remove('rec')};
+    try{rec.start();recOn=true;$('mic').classList.add('rec')}catch(e){recOn=false}
+  });
+}
 
 // если уже входила — не спрашивать пароль заново
 if(localStorage.getItem('gtr_logged')==='1'&&!location.search.match(/v=/)){}

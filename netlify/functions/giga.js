@@ -7,6 +7,8 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type, x-api-key',
 };
 
+const GIGA_BASE = 'https://gigachat.devices.sberbank.ru/api/v1';
+
 function res(status, body) {
   return { statusCode: status, headers: CORS, body: JSON.stringify(body) };
 }
@@ -48,32 +50,124 @@ async function getAccessToken(auth) {
   return fetchAccessToken(auth);
 }
 
+// Uploads a data-URL image ("data:image/jpeg;base64,...") to GigaChat and returns the file id used in chat messages.
+async function uploadImage(accessToken, dataUrl) {
+  const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || '');
+  if (!m) throw new Error('Картинка в неправильном формате');
+  const buf = Buffer.from(m[2], 'base64');
+  const fd = new FormData();
+  fd.append('file', new Blob([buf], { type: m[1] }), 'photo.jpg');
+  fd.append('purpose', 'general');
+  const up = await fetch(GIGA_BASE + '/files', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + accessToken },
+    body: fd,
+  });
+  if (!up.ok) {
+    const t = await up.text();
+    const err = new Error('Не вышло загрузить фото в ГигаЧат: ' + t.slice(0, 300));
+    err.status = up.status;
+    throw err;
+  }
+  const j = await up.json();
+  return j.id;
+}
+
+function hasImages(messages) {
+  return messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
+}
+
+// Replaces data-URL images in message content with uploaded GigaChat file ids, ready for the chat/completions call.
+async function prepareMessages(auth, messages) {
+  let accessToken = await getAccessToken(auth);
+  const upload = async (dataUrl) => {
+    try {
+      return await uploadImage(accessToken, dataUrl);
+    } catch (e) {
+      if (e.status === 401 && !isAccessToken(auth)) {
+        accessToken = await fetchAccessToken(auth);
+        return await uploadImage(accessToken, dataUrl);
+      }
+      throw e;
+    }
+  };
+  const withImages = hasImages(messages);
+  const out = [];
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) { out.push(m); continue; }
+    const parts = [];
+    for (const p of m.content) {
+      if (p.type === 'image_url' && p.image_url && /^data:/.test(p.image_url.url || '')) {
+        parts.push({ type: 'image_url', image_url: { url: await upload(p.image_url.url) } });
+      } else {
+        parts.push(p);
+      }
+    }
+    out.push({ role: m.role, content: parts });
+  }
+  return { messages: out, withImages, token: accessToken };
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   try {
-    const data = JSON.parse(event.body || '{}');
     const auth = (event.headers['x-api-key'] || event.headers['X-Api-Key'] || '').trim();
     if (!auth) return res(400, { error: 'Нет ключа ГигаЧата. Вставь его в Настройках.' });
+
+    // GET /api/giga?file_id=<id> — proxy for images GigaChat returns in chat (they need the Bearer token to download).
+    if (event.httpMethod === 'GET') {
+      const fileId = ((event.queryStringParameters || {}).file_id || '').trim();
+      if (!fileId) return res(400, { error: 'Нет file_id' });
+      let token = await getAccessToken(auth);
+      let fRes = await fetch(GIGA_BASE + '/files/' + encodeURIComponent(fileId), {
+        headers: { 'Authorization': 'Bearer ' + token },
+      });
+      if (fRes.status === 401 && !isAccessToken(auth)) {
+        token = await fetchAccessToken(auth);
+        fRes = await fetch(GIGA_BASE + '/files/' + encodeURIComponent(fileId), {
+          headers: { 'Authorization': 'Bearer ' + token },
+        });
+      }
+      if (!fRes.ok) {
+        const t = await fRes.text();
+        return res(502, { error: 'Не вышло скачать файл: ' + t.slice(0, 200) });
+      }
+      const buf = Buffer.from(await fRes.arrayBuffer());
+      return {
+        statusCode: 200,
+        headers: { ...CORS, 'Content-Type': fRes.headers.get('content-type') || 'application/octet-stream' },
+        body: buf.toString('base64'),
+        isBase64Encoded: true,
+      };
+    }
+
+    const data = JSON.parse(event.body || '{}');
     if (!data.messages || !data.messages.length) return res(400, { error: 'Пустые сообщения' });
 
-    const token = await getAccessToken(auth);
+    const prep = await prepareMessages(auth, data.messages);
+    // Vision-capable models when an image is attached, otherwise the plain default.
+    const models = prep.withImages ? ['GigaChat-2', 'GigaChat-Max'] : ['GigaChat'];
 
-    const callGiga = async (accessToken) =>
-      fetch('https://gigachat.devices.sberbank.ru/api/v1/chat/completions', {
+    const callGiga = (accessToken, model) =>
+      fetch(GIGA_BASE + '/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': 'Bearer ' + accessToken,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model: 'GigaChat', messages: data.messages, temperature: 0.8 }),
+        body: JSON.stringify({ model, messages: prep.messages, temperature: 0.8 }),
       });
 
-    let chatRes = await callGiga(token);
+    let chatRes = await callGiga(prep.token, models[0]);
 
     // If the token was rejected and we used a cached one, refresh it once and retry.
     if (chatRes.status === 401 && !isAccessToken(auth)) {
       cachedToken = null;
-      chatRes = await callGiga(await fetchAccessToken(auth));
+      chatRes = await callGiga(await fetchAccessToken(auth), models[0]);
+    }
+    // If the vision model name is not available on this account, fall back to the other vision model.
+    if (!chatRes.ok && models.length > 1 && [400, 404, 422].includes(chatRes.status)) {
+      chatRes = await callGiga(prep.token, models[1]);
     }
 
     const out = await chatRes.text();
