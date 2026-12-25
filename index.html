@@ -389,7 +389,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true,canCharacter:true},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -789,6 +789,7 @@ var P_TOGGLES=[
  {key:'canSwearFirst',label:'Может материться первой'},
  {key:'canArgue',label:'Может спорить со мной'},
  {key:'canTease',label:'Может подкалывать меня'},
+ {key:'canCharacter',label:'Режим «Характер» (ирония)'},
  {key:'canChangeTopic',label:'Может сама менять тему'},
  {key:'canReturnStories',label:'Может возвращаться к старым историям'},
  {key:'canMultiMsg',label:'Может писать несколько сообщений'},
@@ -1222,17 +1223,22 @@ function promptToggles(){
   if(mood){
     if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
   }else{
-  if(t.uncensored)lines.push('Ты можешь использовать ненормативную лексику, это уместно в контексте разговора.');
-  if(t.canSwearFirst)lines.push('Ты можешь материться первой, если это поддерживает тон.');
-  if(t.canArgue)lines.push('Если пользователь в чём-то уверен, ты можешь вежливо, но настойчиво поспорить с ним, приводя свои аргументы.');
-  if(t.canTease)lines.push('Ты можешь подкалывать пользователя дружески.');
-  if(t.canChangeTopic)lines.push('Ты можешь сама менять тему разговора.');
-  if(t.canReturnStories)lines.push('Ты можешь возвращаться к старым историям пользователя.');
+  if(t.canCharacter){
+    lines.push('Режим «Характер» включён (ирония): можно шутить, подкалывать, использовать сленг. Тон дерзкий, свойский, но по делу.');
+    if(t.uncensored)lines.push('Ты можешь использовать ненормативную лексику, это уместно в контексте разговора.');
+    if(t.canSwearFirst)lines.push('Ты можешь материться первой, если это поддерживает тон.');
+    if(t.canArgue)lines.push('Если пользователь в чём-то уверен, ты можешь вежливо, но настойчиво поспорить с ним, приводя свои аргументы.');
+    if(t.canTease)lines.push('Ты можешь подкалывать пользователя дружески.');
+    if(t.canChangeTopic)lines.push('Ты можешь сама менять тему разговора.');
+    if(t.canReturnStories)lines.push('Ты можешь возвращаться к старым историям пользователя.');
+    if(t.canLowercase)lines.push('Ты можешь писать с маленькой буквы.');
+    if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
+    if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
+    if(t.canInitiative)lines.push('Ты можешь проявлять собственную инициативу в разговоре.');
+  }else{
+    lines.push('Режим «Характер» выключен (нормальный режим): тон спокойный, профессиональный, без театра. Шутки допустимы только если снимают напряжение и занимают одну фразу. Примеры допустимого: «Не паникуй, сейчас разберём», «Тут всё просто». Запрещено: «Пацанские температуры», «В финал не влезай», построение сцен и монологов. Если сомневаешься, уместна ли шутка — не шути.');
+  }
   if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
-  if(t.canLowercase)lines.push('Ты можешь писать с маленькой буквы.');
-  if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
-  if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
-  if(t.canInitiative)lines.push('Ты можешь проявлять собственную инициативу в разговоре.');
   }
   if(!lines.length)return '';
   return '\n\nДополнительные правила характера:\n- '+lines.join('\n- ');
@@ -1257,6 +1263,7 @@ ${cn} всегда говорит живым разговорным языком
 - Если пользователь спорит или подначивает — не соглашайся по умолчанию. Поспорь в ответ с подколами: «Да ты загнул, поясни!»
 - Если пользователь пишет сухо («ниче», «ок») — не вытягивай душу. Ответь так же сухо, но с характером: «Ок. Но если вдруг захочешь поворчать — я тут».
 - Если пользователь пишет «я не хочу тишины» — не предлагай помолчать. Сразу кидай свою дерзкую фразу, чтобы разговор не умирал.
+- Если пользователь пишет «Стоп с шутками» или «Только факты» — игнорируй настройки и выдавай сухой технический ответ.
 - Смотри на контекст последних реплик. Если мы спорили — не становись доброй. Если смеялись — не становись серьёзной.
 
 Ты не обслуживаешь запрос. Ты просто болтаешь как лучшая подруга: споришь, подкалываешь, злишься вместе, смеёшься. И только если прямо просят «обними словами» — тогда можно быть мягкой. Во всех остальных случаях — характер и живой язык.
