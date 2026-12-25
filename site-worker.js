@@ -170,20 +170,25 @@ function squashImages(messages) {
 async function callGroq(key, data) {
   // Единственная модель для Groq — openai/gpt-oss-20b.
   const model = GROQ_MODEL;
+  const wantsStream = !!data.stream;
   let r;
   try {
     r = await fetch(GROQ_URL, {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: false }),
+      body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: wantsStream }),
     });
   } catch (e) {
     return json(502, { error: 'Сервер не смог связаться с Groq.', detail: String(e && e.message || e), raw: String(e && e.message || e) });
   }
-  const out = await r.text();
   if (r.ok) {
-    return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
+    // проксируем тело как есть, без буферизации: работает и для JSON, и для SSE-стрима
+    const headers = { ...CORS, 'x-upstream-status': String(r.status) };
+    const ct = r.headers.get('content-type');
+    if (ct) headers['Content-Type'] = ct;
+    return new Response(r.body, { status: 200, headers });
   }
+  const out = await r.text();
   const detail = upstreamError(r.status, out);
   let msg = 'Groq ответил ошибкой (HTTP ' + r.status + ').';
   if (r.status === 401 || r.status === 403) msg = 'Groq отклонил ключ API. Проверь ключ в Настройках.';
@@ -249,9 +254,11 @@ async function handleApi(request, url) {
   let data = {};
   try { data = await request.json(); } catch (_) { data = {}; }
   let provider = String(data.provider || request.headers.get('x-provider') || '').toLowerCase();
-  if (path === '/api/giga') provider = 'giga';
+  if (path === '/api/groq') provider = 'groq';
+  else if (path === '/api/giga') provider = 'giga';
   else if (path === '/api/zai') provider = 'zai';
   else if (path === '/api/custom') provider = 'custom';
+  if (path === '/api/groq' && request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
   if (!provider) return json(400, { error: 'Не указан провайдер.' });
   if (!['groq', 'giga', 'zai', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
 
@@ -262,7 +269,7 @@ async function handleApi(request, url) {
     return gigaFile(key, fileId);
   }
 
-  if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.' });
+  if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.', detail: 'Нет ключа Groq в заголовке x-api-key.', raw: 'no key' });
   if (!Array.isArray(data.messages) || !data.messages.length) return json(400, { error: 'Пустые сообщения' });
   try {
     if (provider === 'groq') return await callGroq(key, data);

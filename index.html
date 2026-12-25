@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-groq-gpt-oss-20b-v10">
+<meta name="gtr-version" content="2026-12-25-groq-proxy-v11">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -862,7 +862,9 @@ function apiFetch(body,key,provider,timeoutMs){
   }
   var opts={method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store'};
   if(ctl)opts.signal=ctl.signal;
-  return fetch('/api/chat',opts).then(function(r){
+  // Groq идёт через серверный прокси того же домена (/api/groq), без прямого вызова api.groq.com
+  var url=(provider==='groq')?'/api/groq':'/api/chat';
+  return fetch(url,opts).then(function(r){
     if(tid)clearTimeout(tid);
     return r.text().then(function(t){
       var j=null;try{j=JSON.parse(t)}catch(e){}
