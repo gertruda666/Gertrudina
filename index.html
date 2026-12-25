@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-fast-send-v6">
+<meta name="gtr-version" content="2026-12-25-retry-3s-v7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -835,19 +835,22 @@ function thinkBubble(){
 }
 function rmBubble(el){if(el&&el.parentNode)el.parentNode.removeChild(el)}
 function wait(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
-function apiFetch(body,key,provider){
+function apiFetch(body,key,provider,timeoutMs){
   var ctl=null,tid=null;
   if(typeof AbortController!=='undefined'){
-    try{ctl=new AbortController();tid=setTimeout(function(){try{ctl.abort()}catch(e){}},100000)}catch(e){}
+    try{ctl=new AbortController();tid=setTimeout(function(){try{ctl.abort()}catch(e){}},timeoutMs||3000)}catch(e){}
   }
   var opts={method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store'};
   if(ctl)opts.signal=ctl.signal;
   return fetch('/api/chat',opts).then(function(r){
     if(tid)clearTimeout(tid);
-    return r.json().then(function(j){return{r:r,j:j}}).catch(function(){return{r:r,j:null}});
+    return r.text().then(function(t){
+      var j=null;try{j=JSON.parse(t)}catch(e){}
+      return{r:r,j:j,text:t};
+    }).catch(function(){return{r:r,j:null,text:''}});
   }).catch(function(e){
     if(tid)clearTimeout(tid);
-    return{net:true,err:e};
+    return{net:true,err:e,text:''};
   });
 }
 function upstreamStatus(res){
@@ -871,26 +874,46 @@ function errorText(res){
   if(j&&j.error)return (typeof j.error==='string'?j.error:(j.error.message||'Не ответила, попробуй ещё раз'));
   return 'Не ответила, попробуй ещё раз';
 }
-function extractAnswer(res){
+function answerText(res){
   var j=res&&res.j;
-  if(j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)return String(j.choices[0].message.content);
+  if(j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content){
+    var c=String(j.choices[0].message.content);
+    if(c.trim())return c;
+  }
+  return '';
+}
+function extractAnswer(res){
+  var c=answerText(res);
+  if(c)return c;
+  var j=res&&res.j;
   if(j&&j.error)return (typeof j.error==='string'?j.error:(j.error.message||'Не ответила, попробуй ещё раз'));
   return 'Не ответила, попробуй ещё раз';
 }
-// Повторы тихие: без сообщений в чате. Задержки минимальные.
-var RETRY_DELAYS=[400,800,1500];
-var MAX_RETRIES=RETRY_DELAYS.length;
+// 3 попытки подряд: ответ не пришёл за 3 секунды — повтор сразу; между попытками пауза 1 секунда.
+var ATTEMPT_TIMEOUT=3000;
+var RETRY_PAUSE=1000;
+var MAX_ATTEMPTS=3;
 async function requestWithRetries(provider,key,buildBody){
   var res=null;
-  for(var attempt=0;attempt<=MAX_RETRIES;attempt++){
-    res=await apiFetch(buildBody(provider),key,provider);
-    if(isOk(res))return res;
-    if(!isRetryable(res))return res;
-    if(attempt<MAX_RETRIES){
-      await wait(RETRY_DELAYS[attempt]);
-    }
+  for(var attempt=0;attempt<MAX_ATTEMPTS;attempt++){
+    res=await apiFetch(buildBody(provider),key,provider,ATTEMPT_TIMEOUT);
+    if(isOk(res)&&answerText(res))return res;
+    if(attempt<MAX_ATTEMPTS-1)await wait(RETRY_PAUSE);
   }
   return res;
+}
+function logFail(res,prov){
+  var status='нет ответа',up=0,txt='';
+  if(res&&res.net){
+    status='сеть/таймаут'+(res.err&&res.err.name?' ('+res.err.name+')':'');
+    txt=res.err?String(res.err.message||res.err):'';
+  }else if(res&&res.r){
+    status=String(res.r.status);
+    up=upstreamStatus(res);
+    if(res.j&&res.j.error)txt=(typeof res.j.error==='string'?res.j.error:(res.j.error.message||JSON.stringify(res.j.error)));
+    else if(res.text)txt=String(res.text).slice(0,500);
+  }
+  console.error('[Гертруда] запрос не прошёл за '+MAX_ATTEMPTS+' попытки (провайдер '+prov+'). status='+status+(up?' upstream='+up:'')+' text='+txt);
 }
 function failBubble(text,onRetry){
   var row=document.createElement('div');row.className='grow';
@@ -957,24 +980,22 @@ async function processOne(m){
       if(provider==='giga'&&location.hostname.indexOf('freebuff.site')>=0)providers=[alt,provider];
       else providers.push(alt);
     }
-    var lastRes=null;
-    for(var i=0;i<providers.length;i++){
-      var prov=providers[i];
-      var key=keyFor(prov);
-      if(!key)continue;
-      var res=await requestWithRetries(prov,key,buildBody);
-      lastRes=res;
-      if(isOk(res)){rmBubble(w);w=null;addAssistant(extractAnswer(res),true);return}
-      if(!isRetryable(res)){
-        rmBubble(w);w=null;
-        failBubble(errorText(res),retry);
-        return;
-      }
+    var prov=providers[0];
+    var key=keyFor(prov);
+    if(!key){
+      rmBubble(w);w=null;
+      console.error('[Гертруда] нет ключа API для провайдера '+prov);
+      failBubble('Не ответила, попробуй ещё раз',retry);
+      return;
     }
+    var res=await requestWithRetries(prov,key,buildBody);
+    if(isOk(res)&&answerText(res)){rmBubble(w);w=null;addAssistant(extractAnswer(res),true);return}
     rmBubble(w);w=null;
+    logFail(res,prov);
     failBubble('Не ответила, попробуй ещё раз',retry);
   }catch(e){
     if(w)rmBubble(w);
+    console.error('[Гертруда] ошибка отправки: '+(e&&e.name?'('+e.name+') ':'')+(e&&e.message?e.message:String(e)),e);
     failBubble('Не ответила, попробуй ещё раз',retry);
   }
 }
