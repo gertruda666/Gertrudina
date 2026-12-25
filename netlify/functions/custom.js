@@ -47,7 +47,7 @@ exports.handler = async (event) => {
           'Authorization': 'Bearer ' + key,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model, messages: data.messages, temperature: 0.55 }),
+        body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
       });
     } catch (e) {
       return res(502, { error: 'Не вышло соединиться с ' + baseUrl + '. Проверь адрес API в Настройках и свой интернет.' });

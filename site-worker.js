@@ -118,7 +118,7 @@ async function callGiga(auth, data, headers) {
   const send = (token, model) => fetch(GIGA_BASE + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: prep.messages, temperature: 0.55 }),
+    body: JSON.stringify({ model, messages: prep.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250) }),
   });
   let r = await send(prep.token, models[0]);
   if (r.status === 401 && !isAccessToken(auth)) {
@@ -155,7 +155,7 @@ async function gigaFile(auth, fileId) {
 
 // ---------- Groq (OpenAI-compatible, free tier) ----------
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'openai/gpt-oss-20b';
+const GROQ_MODEL = 'openai/gpt-oss-120b';
 function squashImages(messages) {
   return (messages || []).map(msg => {
     if (!Array.isArray(msg.content)) return msg;
@@ -168,15 +168,18 @@ function squashImages(messages) {
   });
 }
 async function callGroq(key, data) {
-  // Единственная модель для Groq — openai/gpt-oss-20b.
-  const model = GROQ_MODEL;
+  // Модель Groq по умолчанию — openai/gpt-oss-120b (>=30B). Клиент может передать data.model для переопределения в своей сессии.
+  const model = (data.model && String(data.model).trim()) || GROQ_MODEL;
   const wantsStream = !!data.stream;
+  const groqBody = { model, messages: squashImages(data.messages), temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream };
+  if (data.frequency_penalty != null) groqBody.frequency_penalty = data.frequency_penalty;
+  if (data.presence_penalty != null) groqBody.presence_penalty = data.presence_penalty;
   let r;
   try {
     r = await fetch(GROQ_URL, {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: wantsStream }),
+      body: JSON.stringify(groqBody),
     });
   } catch (e) {
     return json(502, { error: 'Сервер не смог связаться с Groq.', detail: String(e && e.message || e), raw: String(e && e.message || e) });
@@ -204,7 +207,7 @@ async function callZai(key, data) {
   const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55, max_tokens: 2048, stream: false }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: false, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
   });
   const out = await r.text();
   if (r.ok) {
@@ -233,7 +236,7 @@ async function callCustom(key, data) {
   const r = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55 }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
   });
   const out = await r.text();
   if (r.ok) {
@@ -546,6 +549,19 @@ async function handleApi(request, url) {
 
   if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.', detail: 'Нет ключа Groq в заголовке x-api-key.', raw: 'no key' });
   if (!Array.isArray(data.messages) || !data.messages.length) return json(400, { error: 'Пустые сообщения' });
+  // Серверная обрезка истории: системные блоки + последние 12-15 реплик, лимит ~7500 токенов.
+  const _sys = data.messages.filter(function(m){ return m && m.role === 'system'; });
+  const _conv = data.messages.filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant'); });
+  function _tok(m){ return Math.ceil(String((m && m.content) || '').length / 4); }
+  let _keep = Math.min(15, _conv.length);
+  while (_keep > 12) {
+    const _slice = _conv.slice(-_keep);
+    const _total = _sys.reduce(function(a,m){return a+_tok(m)},0) + _slice.reduce(function(a,m){return a+_tok(m)},0);
+    if (_total <= 7500) break;
+    _keep--;
+  }
+  data.messages = _sys.concat(_conv.slice(-_keep));
+  try { console.log('[GERTUDA-WORKER] messages:', JSON.stringify(data.messages)); } catch(e) {}
   try {
     if (provider === 'groq') return await callGroq(key, data);
     if (provider === 'giga') return await callGiga(key, data);
