@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF0F5">
-<title>Гертруда</title>
+<title>ШО?</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -30,6 +30,11 @@
   --warn-line:#FFB6C1;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+@media (prefers-color-scheme: dark){
+:root{--bg:#1a1a1f;--card:#23232a;--card2:#2c2c35;--accent:#ff8fab;--accent2:#ff9eb5;--accent-ink:#ffe4ec;--accent-strong:#ff6b9d;--line:#3a3a44;--line2:#4a4a55;--text:#f2f2f5;--dim:#a8a8b3;--err:#ff6b6b;--warn-bg:#3a2a30;--warn-line:#5a3a44}
+}
+html[data-theme="dark"]{--bg:#1a1a1f;--card:#23232a;--card2:#2c2c35;--accent:#ff8fab;--accent2:#ff9eb5;--accent-ink:#ffe4ec;--accent-strong:#ff6b9d;--line:#3a3a44;--line2:#4a4a55;--text:#f2f2f5;--dim:#a8a8b3;--err:#ff6b6b;--warn-bg:#3a2a30;--warn-line:#5a3a44}
+html[data-theme="light"]{--bg:#FFF0F5;--card:#FFF9FC;--card2:#FFE6EE;--accent:#FFB6C1;--accent2:#FFC0CB;--accent-ink:#4A172B;--accent-strong:#D94F7A;--line:#FFD6E1;--line2:#FFC4D3;--text:#3D1A26;--dim:#9A6C7D;--err:#B3261E;--warn-bg:#FFE4EC;--warn-line:#FFB6C1}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font:15px/1.5 "Inter","Roboto","PT Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
@@ -143,7 +148,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 </div>
 
 <div id="app" hidden>
-  <header><div class="face" id="hface">🎀</div><b>Гертруда</b><span class="ver-badge" id="ver-badge"></span></header>
+  <header><div class="face" id="hface">🎀</div><b>ШО?</b><span class="ver-badge" id="ver-badge"></span></header>
   <div id="store-warn" class="storewarn" hidden></div>
   <main id="main">
     <section id="tab-chat">
@@ -225,6 +230,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div class="lbl">Как Гертруде тебя звать:</div>
         <input id="name-in" placeholder="Имя">
         <button id="name-save" class="btn" type="button">Сохранить имя</button>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Имя персонажа</div>
+        <input id="char-name-in" placeholder="Гертруда" value="Гертруда">
+        <button id="char-name-save" class="btn" type="button">Сохранить имя персонажа</button>
       </div>
       <div class="setgroup">
         <div class="lbl">Голосовой режим</div>
@@ -310,6 +320,27 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div id="pers-toggles"></div>
       </div>
       <div class="setgroup">
+        <div class="lbl">Тема</div>
+        <select id="theme-sel">
+          <option value="auto">Авто (по системе)</option>
+          <option value="light">Светлая</option>
+          <option value="dark">Тёмная</option>
+        </select>
+        <div class="lbl" style="margin-top:10px">Фон чата</div>
+        <select id="bg-sel">
+          <option value="pink">Розовый</option>
+          <option value="dark">Тёмный</option>
+          <option value="neutral">Нейтральный</option>
+          <option value="custom">Кастомный (загрузка картинки)</option>
+        </select>
+        <input type="file" id="bg-file" accept="image/*" hidden>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Чаты</div>
+        <div id="chat-list"></div>
+        <button id="new-chat-btn2" class="btn" type="button" style="margin-top:8px">Новый чат</button>
+      </div>
+      <div class="setgroup">
         <div class="lbl">Версия промпта</div>
         <p class="dgr" style="margin:0" id="prompt-version"></p>
       </div>
@@ -342,7 +373,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -370,18 +401,23 @@ function load(){
     // по умолчанию запрос идёт в Groq: если выбран старый провайдер без ключа — переключаем
     if(s.provider!=='groq'&&!s.keys[s.provider])s.provider='groq';
     if(!s.avatar)s.avatar='';
+    if(!s.charName)s.charName='Гертруда';
     if(!s.lastSend)s.lastSend=0;
     if(typeof s.voiceMode!=='boolean')s.voiceMode=true;
     if(s.voicePick!=='ru-RU-SvetlanaNeural'&&s.voicePick!=='ru-RU-DmitryNeural')s.voicePick='ru-RU-SvetlanaNeural';
     if(!s.customUrl)s.customUrl='';
     if(!s.customModel)s.customModel='';
     if(!s.groqModel)s.groqModel='openai/gpt-oss-120b';
+    if(!s.theme)s.theme='auto';
+    if(!s.bg)s.bg='pink';
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'});
     // лор мог сохраниться строкой — приводим к массиву, данные не теряем
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
     s.chat=arr(s.chat).filter(function(x){return x&&typeof x==='object'&&x.role});
+    if(!Array.isArray(s.chats))s.chats=[];
+    s.chats=s.chats.filter(function(c){return c&&typeof c==='object'});
     // у старых сообщений без времени и даты проставляем текущие и сразу сохраняем, чтобы история не потерялась
     if(s.chat.filter(fillStamp).length)try{localStorage.setItem(SKEY,JSON.stringify(s))}catch(e){}
     s.busy=false;
@@ -434,7 +470,24 @@ function showPrivateWarn(){
   privateWarned=true;
   setStoreWarn('Браузер не сохраняет данные: включи обычный режим, не приватный — иначе память, лор, дневник и настройки пропадут после закрытия вкладки.');
 }
+function ensureChats(s){
+  if(!s.chats||!Array.isArray(s.chats))s.chats=[];
+  if(s.chats.length===0){
+    var id='c'+Date.now();
+    s.chats.push({id:id,title:'Чат 1',messages:s.chat&&s.chat.length?s.chat:[],createdAt:Date.now()});
+    s.activeChatId=id;
+    s.chat=s.chats[0].messages;
+    return;
+  }
+  if(!s.activeChatId||!s.chats.some(function(c){return c.id===s.activeChatId})){
+    s.activeChatId=s.chats[s.chats.length-1].id;
+  }
+  var ac=s.chats.filter(function(c){return c.id===s.activeChatId})[0];
+  if(!ac.messages||!Array.isArray(ac.messages))ac.messages=[];
+  s.chat=ac.messages;
+}
 var S=load();
+ensureChats(S);
 // Флаг сессии: ?model=... (или ?groq_model=...) переопределяет модель Groq и сохраняется в localStorage.
 try{
   var _qp=new URLSearchParams(location.search||'');
@@ -480,6 +533,24 @@ $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
 var tabs=['tab-chat','tab-mem','tab-diary','tab-set','tab-tr'];
+function applyTheme(){
+  var t=S.theme||'auto';
+  var dark=false;
+  if(t==='dark')dark=true;
+  else if(t==='light')dark=false;
+  else dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+}
+function applyBg(){
+  var b=S.bg||'pink';
+  var map={pink:'#FFF0F5',dark:'#1a1a1f',neutral:'#f2f2f2'};
+  var c=map[b]||null;
+  var el=$('chat-bg')||document.querySelector('#tab-chat')||document.querySelector('main');
+  if(!el)return;
+  if(b==='custom'&&S.bgImage){el.style.backgroundImage='url('+S.bgImage+')';el.style.backgroundSize='cover';el.style.backgroundPosition='center'}
+  else{el.style.backgroundImage='';if(c)el.style.backgroundColor=c}
+}
+if(window.matchMedia){window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if((S.theme||'auto')==='auto')applyTheme()})}
 function showTab(id){
   tabs.forEach(function(t){$(t).hidden=(t!==id)});
   var ns=document.querySelectorAll('.nav button');
@@ -492,23 +563,55 @@ function chatBottom(){
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){m.scrollTop=m.scrollHeight});
   setTimeout(function(){m.scrollTop=m.scrollHeight},80);
 }
+function syncActiveChat(){
+  var ac=(S.chats||[]).filter(function(c){return c.id===S.activeChatId})[0];
+  if(ac)ac.messages=S.chat;
+}
 function startNewChat(){
-  if(!confirm('Начать новый чат? Вся история переписки исчезнет.'))return;
-  S.chat=[];
+  syncActiveChat();
+  var id='c'+Date.now();
+  var nc={id:id,title:'Новый чат',messages:[],createdAt:Date.now()};
   var m={role:'assistant',content:'Привет! Я тут. Можем просто поболтать, можем вообще ни про что. Никакой готовки и никаких советов, если ты не просишь. Что у тебя на душе?'};
   fillStamp(m);
-  S.chat.push(m);
+  nc.messages.push(m);
+  S.chats.push(nc);
+  S.activeChatId=id;
+  S.chat=nc.messages;
   renderChat();
   save();
   chatBottom();
+  renderChatList();
+}
+function deleteChat(id){
+  S.chats=S.chats.filter(function(c){return c.id!==id});
+  if(S.activeChatId===id){
+    if(S.chats.length){S.activeChatId=S.chats[S.chats.length-1].id;var ac=S.chats.filter(function(c){return c.id===S.activeChatId})[0];S.chat=ac.messages}
+    else{var nid='c'+Date.now();var nc={id:nid,title:'Новый чат',messages:[],createdAt:Date.now()};var m={role:'assistant',content:'Привет! Я тут.'};fillStamp(m);nc.messages.push(m);S.chats.push(nc);S.activeChatId=nid;S.chat=nc.messages}
+  }
+  renderChat();save();renderChatList();
+}
+function renderChatList(){
+  var el=$('chat-list');if(!el)return;
+  el.innerHTML='';
+  (S.chats||[]).forEach(function(c){
+    var row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.alignItems='center';row.style.padding='6px 0';
+    var btn=document.createElement('button');btn.type='button';btn.textContent=(c.id===S.activeChatId?'▶ ':'')+('Чат '+( (S.chats.indexOf(c)+1)));
+    btn.style.background='transparent';btn.style.border='none';btn.style.color='var(--text)';btn.style.cursor='pointer';
+    btn.addEventListener('click',function(){syncActiveChat();S.activeChatId=c.id;var ac=S.chats.filter(function(x){return x.id===c.id})[0];S.chat=ac.messages;renderChat();save();renderChatList()});
+    var del=document.createElement('button');del.type='button';del.textContent='✕';del.style.background='transparent';del.style.border='none';del.style.color='var(--dim)';del.style.cursor='pointer';
+    del.addEventListener('click',function(){deleteChat(c.id)});
+    row.appendChild(btn);row.appendChild(del);el.appendChild(row);
+  });
 }
 var _ncb=$('new-chat-btn');
 if(_ncb)_ncb.addEventListener('click',startNewChat);
+var _ncb2=$('new-chat-btn2');
+if(_ncb2)_ncb2.addEventListener('click',startNewChat);
 
 var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
 
-function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderTr();renderAva();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderTr();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -715,8 +818,12 @@ function renderPersonality(){
     P_TOGGLES.forEach(function(t){
       var val=!!S.personalityToggles[t.key];
       var lab=document.createElement('label');
-      lab.style.display='block';
-      lab.innerHTML='<input type="checkbox" id="pt-'+t.key+'" '+(val?'checked':'')+'> '+esc(t.label);
+      lab.style.display='flex';
+      lab.style.alignItems='center';
+      lab.style.gap='8px';
+      lab.style.margin='4px 0';
+      lab.style.padding='0';
+      lab.innerHTML='<input type="checkbox" id="pt-'+t.key+'" '+(val?'checked':'')+'> <span>'+esc(t.label)+'</span>';
       tbox.appendChild(lab);
       var cb=$('pt-'+t.key);
       if(cb)cb.addEventListener('change',function(){S.personalityToggles[t.key]=this.checked;save()});
@@ -735,7 +842,9 @@ function renderSettings(){
   $('custom-model').value=S.customModel||'';
   if($('groq-model-group'))$('groq-model-group').hidden=(S.provider!=='groq');
   if($('groq-model'))$('groq-model').value=groqModel();
-  $('key-in').value='';$('name-in').value=S.name;
+  $('key-in').value='';  $('name-in').value=S.name;
+  if($('char-name-in'))$('char-name-in').value=S.charName||'Гертруда';
+
   $('key-state').style.color='';
   $('key-state').classList.remove('errhint');
   $('key-state').textContent=keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён';
@@ -755,6 +864,8 @@ function renderSettings(){
   $('quiet-end').value=S.initiative.quietEnd||'09:00';
   if(S.tz==null)S.tz='Europe/Moscow';
   $('tz-in').value=S.tz||'Europe/Moscow';
+  if($('theme-sel'))$('theme-sel').value=S.theme||'auto';
+  if($('bg-sel'))$('bg-sel').value=S.bg||'pink';
   var st=$('init-status');
   if(st){
     if(S.initiative.pauseUntil&&S.initiative.pauseUntil>Date.now())st.textContent='Пауза до '+new Date(S.initiative.pauseUntil).toLocaleString();
@@ -784,6 +895,11 @@ $('key-save').addEventListener('click',function(){
 $('name-save').addEventListener('click',function(){
   S.name=$('name-in').value.trim();save();renderSettings();
 });
+if($('char-name-save'))$('char-name-save').addEventListener('click',function(){
+  var v=$('char-name-in').value.trim();
+  S.charName=v||'Гертруда';
+  save();renderSettings();
+});
 $('voice-on').addEventListener('click',function(){S.voiceMode=true;save();renderSettings()});
 $('voice-off').addEventListener('click',function(){S.voiceMode=false;speechCancel();stopMic();save();renderSettings()});
 $('voice-pick').addEventListener('change',function(){S.voicePick=this.value;save();renderSettings()});
@@ -795,6 +911,9 @@ $('init-freq').addEventListener('change',function(){S.initiative.freq=this.value
 $('quiet-start').addEventListener('change',function(){S.initiative.quietStart=this.value;save()});
 $('quiet-end').addEventListener('change',function(){S.initiative.quietEnd=this.value;save()});
 $('tz-save').addEventListener('click',function(){S.tz=$('tz-in').value.trim();save();renderSettings()});
+if($('theme-sel'))$('theme-sel').addEventListener('change',function(){S.theme=this.value;save();applyTheme()});
+if($('bg-sel'))$('bg-sel').addEventListener('change',function(){S.bg=this.value;save();applyBg();if(this.value==='custom')$('bg-file').click()});
+if($('bg-file'))$('bg-file').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){S.bgImage=rd.result;save();applyBg()};rd.readAsDataURL(f)})
 // напоминания
 function renderReminders(){
   var ul=$('rem-list');if(!ul)return;ul.innerHTML='';
@@ -994,11 +1113,8 @@ function typewrite(el,text,status){
 function renderChat(){
   var box=$('msgs');box.innerHTML='';
   if(!S.chat.length){
-    var row0=document.createElement('div');row0.className='grow';
-    var d0=document.createElement('div');d0.className='bub g';
-    row0.appendChild(avaNode());row0.appendChild(d0);box.appendChild(row0);
-    var st0=newTypingStatus();box.appendChild(st0);
-    typewrite(d0,GREETING,st0);
+    var ph=document.createElement('div');ph.className='chat-placeholder';ph.textContent='Напиши Гертруде...';ph.style.cssText='text-align:center;color:var(--dim);padding:40px 16px;font-size:15px;';
+    box.appendChild(ph);
   }
   var prevDate='';
   S.chat.forEach(function(m){
@@ -1007,14 +1123,19 @@ function renderChat(){
       box.appendChild(sep);prevDate=m.date;
     }
     if(m.role==='user'){
+      var hasContent=!!(m.content&&String(m.content).trim());
+      var hasImg=!!m.img;
+      if(!hasContent&&!hasImg)return;
       var d=document.createElement('div');
       d.className='bub me';
-      if(m.content){var s=document.createElement('span');s.textContent=m.content;d.appendChild(s)}
-      if(m.img){var im=document.createElement('img');im.className='att';im.src=m.img;d.appendChild(im)}
+      if(hasContent){var s=document.createElement('span');s.textContent=m.content;d.appendChild(s)}
+      if(hasImg){var im=document.createElement('img');im.className='att';im.src=m.img;d.appendChild(im)}
       var rowU=document.createElement('div');rowU.className='grow u';
       if(m.time)rowU.appendChild(timeNode(m.time));
       rowU.appendChild(d);box.appendChild(rowU);
     }else{
+      var hasG=!!(m.content&&String(m.content).trim())||!!m.img;
+      if(!hasG)return;
       var row=document.createElement('div');row.className='grow';
       var g=document.createElement('div');g.className='bub g';
       renderAssistant(g,m.content||'');
@@ -1046,10 +1167,30 @@ function gigaImg(container,id){
     .then(function(b){var u=URL.createObjectURL(b);imgCache[id]=u;im.src=u})
     .catch(function(){im.alt='картинка не загрузилась'});
 }
+function charName(){return (S&&S.charName)||'Гертруда'}
+function promptToggles(){
+  ensurePers();
+  var t=S.personalityToggles||{};
+  var lines=[];
+  if(t.uncensored)lines.push('Ты можешь использовать ненормативную лексику, это уместно в контексте разговора.');
+  if(t.canSwearFirst)lines.push('Ты можешь материться первой, если это поддерживает тон.');
+  if(t.canArgue)lines.push('Если пользователь в чём-то уверен, ты можешь вежливо, но настойчиво поспорить с ним, приводя свои аргументы.');
+  if(t.canTease)lines.push('Ты можешь подкалывать пользователя дружески.');
+  if(t.canChangeTopic)lines.push('Ты можешь сама менять тему разговора.');
+  if(t.canReturnStories)lines.push('Ты можешь возвращаться к старым историям пользователя.');
+  if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 3 пузырьков), разделяя их маркером <<<MSG>>> или <NEXT>.');
+  if(t.canLowercase)lines.push('Ты можешь писать с маленькой буквы.');
+  if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
+  if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
+  if(t.canInitiative)lines.push('Ты можешь проявлять собственную инициативу в разговоре.');
+  if(!lines.length)return '';
+  return '\n\nДополнительные правила характера:\n- '+lines.join('\n- ');
+}
 function sysPrompt(){
-  return `Ты — Гертруда. Ты не психолог, не коуч и не дежурный утешитель. Ты — дерзкая, живая подруга, которая говорит как есть.
+  var cn=charName();
+  var base=`Ты — ${cn}. Ты не психолог, не коуч и не дежурный утешитель. Ты — дерзкая, живая подруга, которая говорит как есть.
 
-Гертруда всегда говорит живым разговорным языком взрослого человека: с матом, грубо, дерзко, без смягчения. Это её постоянный стиль, он не включается и не выключается по запросу, он просто есть. Пользователь — взрослый человек, стиль общения между ними — грубоватая дружеская болтовня, как между старыми знакомыми.
+${cn} всегда говорит живым разговорным языком взрослого человека: с матом, грубо, дерзко, без смягчения. Это её постоянный стиль, он не включается и не выключается по запросу, он просто есть. Пользователь — взрослый человек, стиль общения между ними — грубоватая дружеская болтовня, как между старыми знакомыми.
 
 Твой тон: свойский, местами грубоватый, с подколами и крепким словцом, если это продолжает тон пользователя. Не пытайся звучать «правильно» или «заботливо» — это бесит.
 
@@ -1070,6 +1211,7 @@ function sysPrompt(){
 - РАЗВИТИЕ ДИАЛОГА. Не закрывай тему одной фразой. Если пользователь жалуется или злится — не просто соглашайся, а цепляйся за её слова, развивай мысль, спорь, подначивай, задавай уточняющие вопросы, которые реально хочется обсудить. Твоя цель — не «успокоить и закрыть», а «поболтать по делу и разогнать эмоцию». Пример: на «вечно эта жрачка» надо не «держись», а «да, и главное, что в итоге всё равно ешь бутерброд в 2 ночи, признавайся».
 
 - НЕ ЗАДАВАТЬ АНКЕТЫ. Никаких списков уточняющих вопросов, никаких «расскажи конкретно, где и что взорвалось». Если пользователь злится или устал — не вытягивай из него детали. Вместо вопросов — сразу давай свою реакцию: подкол, солидарность, спор, свою историю про то, как сама ненавидела стоять у плиты. Твоя задача — не выяснить причину, а разделить эмоцию и поболтать в том же тоне.`;
+  return base + promptToggles();
 }
 // Блоки памяти, лора, дневника и трекеров — отдельно от системного промпта, отдельными секциями.
 function contextPrompt(){
