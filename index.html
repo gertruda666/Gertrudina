@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-prompt-v2">
+<meta name="gtr-version" content="2026-12-25-time-v1">
 <style>
 :root{
   --bg:#FFF0F5;
@@ -102,7 +102,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .tr-bar{width:100%;max-width:26px;background:var(--accent-strong);border-radius:4px 4px 0 0;min-height:2px}
 .tr-day{font-size:10px;color:var(--dim)}
 .grow{display:flex;align-items:flex-end;gap:8px;margin-bottom:10px}
-.grow .bub{margin-bottom:0}
+.grow.u{justify-content:flex-end}
+.grow .bub{max-width:calc(100% - 78px);margin-bottom:0}
+.grow.u .bub.me{margin-left:0}
+.bub-time{font-size:11px;color:var(--dim);flex-shrink:0;line-height:1.3}
+.date-separator{background:#8a8a8a;color:#fff;font-size:12px;line-height:1.4;text-align:center;padding:3px 12px;margin:12px auto;border-radius:10px;width:fit-content;max-width:100%}
 .ava{width:28px;height:28px;border-radius:50%;background:var(--card2);border:1px solid var(--line2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:15px;overflow:hidden}
 .ava img{width:100%;height:100%;object-fit:cover;display:block}
 .avahead{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block}
@@ -274,6 +278,15 @@ function storageAvailable(){
 }
 function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
+function pad2(n){return n<10?'0'+n:''+n}
+// ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
+function fillStamp(m){
+  if(m.time&&m.date)return false;
+  var d=new Date();
+  if(!m.time)m.time=pad2(d.getHours())+':'+pad2(d.getMinutes());
+  if(!m.date)m.date=pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+'.'+d.getFullYear();
+  return true;
+}
 function load(){
   try{
     var raw=null;
@@ -296,6 +309,8 @@ function load(){
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
     s.chat=arr(s.chat).filter(function(x){return x&&typeof x==='object'&&x.role});
+    // у старых сообщений без времени и даты проставляем текущие и сразу сохраняем, чтобы история не потерялась
+    if(s.chat.filter(fillStamp).length)try{localStorage.setItem(SKEY,JSON.stringify(s))}catch(e){}
     s.busy=false;
     return s;
   }catch(e){return blank()}
@@ -693,6 +708,9 @@ function avaNode(){
   else d.textContent=AVA;
   return d;
 }
+function timeNode(t){
+  var el=document.createElement('span');el.className='bub-time';el.textContent=t;return el;
+}
 function renderChat(){
   var box=$('msgs');box.innerHTML='';
   if(!S.chat.length){
@@ -701,18 +719,27 @@ function renderChat(){
     d0.textContent='Привет'+(S.name?', '+S.name:'')+'. Я Гертруда. Что у тебя происходит?';
     row0.appendChild(avaNode());row0.appendChild(d0);box.appendChild(row0);
   }
+  var prevDate='';
   S.chat.forEach(function(m){
+    if(m.date&&m.date!==prevDate){
+      var sep=document.createElement('div');sep.className='date-separator';sep.textContent=m.date;
+      box.appendChild(sep);prevDate=m.date;
+    }
     if(m.role==='user'){
       var d=document.createElement('div');
       d.className='bub me';
       if(m.content){var s=document.createElement('span');s.textContent=m.content;d.appendChild(s)}
       if(m.img){var im=document.createElement('img');im.className='att';im.src=m.img;d.appendChild(im)}
-      box.appendChild(d);
+      var rowU=document.createElement('div');rowU.className='grow u';
+      if(m.time)rowU.appendChild(timeNode(m.time));
+      rowU.appendChild(d);box.appendChild(rowU);
     }else{
       var row=document.createElement('div');row.className='grow';
       var g=document.createElement('div');g.className='bub g';
       renderAssistant(g,m.content||'');
-      row.appendChild(avaNode());row.appendChild(g);box.appendChild(row);
+      row.appendChild(avaNode());row.appendChild(g);
+      if(m.time)row.appendChild(timeNode(m.time));
+      box.appendChild(row);
     }
   });
   chatBottom();
@@ -869,6 +896,7 @@ function providerSetupProblem(){
 var sendQueue=[],pumping=false;
 function addAssistant(text,spoken){
   var msg={role:'assistant',content:text};
+  fillStamp(msg);
   if(spoken)msg.spoken=true;
   S.chat.push(msg);save();renderChat();
   if(spoken&&S.voiceMode)speakReply(text);
@@ -934,6 +962,7 @@ function sendMsg(){
   if(problem){openSettingsHint(problem);return}
   speechCancel();
   var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
+  fillStamp(m);
   if(pendingImg)m.img=pendingImg;
   S.chat.push(m);save();renderChat();
   $('inp').value='';autoGrow();clearImg();
