@@ -247,9 +247,244 @@ async function callCustom(key, data) {
   return json(502, { error: msg, api_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
 }
 
+// ---------- Edge TTS (no API key, free public endpoint) ----------
+// Порт протокола edge-tts (v2 token, хост speech.platform.bing.com).
+const TTS_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+const TTS_VER = '143.0.3650.75';
+const TTS_WIN_EPOCH = 11644473600;
+const TTS_URL = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
+const TTS_VOICES = {
+  'ru-RU-SvetlanaNeural': 'Microsoft Server Speech Text to Speech Voice (ru-RU, SvetlanaNeural)',
+  'ru-RU-DmitryNeural': 'Microsoft Server Speech Text to Speech Voice (ru-RU, DmitryNeural)',
+};
+const TTS_SHA_INITIAL = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+const TTS_SHA_PREFIX_STATE = [0xfd9fbea2, 0x91243ce7, 0xbe499094, 0xcd2e1e0a, 0x6c006f49, 0x04bd35ab, 0xfeb0a7e4, 0x03effbd2];
+const TTS_SHA_PREFIX_SCHEDULE = [0xeb24bf9e, 0x1558691f, 0xa0c09ee2, 0x0cfa32ba, 0xa622ee8c, 0xd1dd9491, 0xc0dd25a0, 0xf9e70ab6, 0xf0c31573, 0x7058ce4e, 0x7188e606, 0x00e5ab33, 0xd258b060, 0x72766564];
+const TTS_SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+const TTS_SHA_ADJ = 0xc9dc06a7;
+const TTS_SHA_PREFIX_K = TTS_SHA_K.map((c, i) => i === 14 ? TTS_SHA_ADJ : c);
+const TTS_S0_ADJ = 0x059c0b80, TTS_S1_ADJ = 0x000b92c0;
+const TTS_CS_COEFF = [[0xe82e91b1, 0xb32700d0], [0x44de24c6, 0x88dff51d], [0x3beb65bc, 0x29514038], [0xc89c5933, 0xb328cbdf], [0x8d1ec211, 0xd405b4d5], [0x314ef5d5, 0x26e55f3c], [0xe92491b1, 0x607801c6], [0xf0a5b9d5, 0x82b2c1fb], [0x06064cf3, 0xfa51a3da], [0xda79fa60, 0x207cc464], [0xbed20560, 0x3c3c74f3], [0x89f9c9f8, 0xd2d14b61], [0x35fa38c6, 0xbb04a2c1], [0xcb49e3c6, 0xc5626167]];
+const TTS_CS_FACTOR = 0x82893933, TTS_CS_A0 = 0xf2f90b1a, TTS_CS_A1 = 0x0b1a0000;
+const ttsRotr = (v, b) => ((v >>> b) | (v << (32 - b))) >>> 0;
+const ttsRol16 = v => ((v << 16) | (v >>> 16)) >>> 0;
+const ttsSig0 = v => (ttsRotr(v, 7) ^ ttsRotr(v, 18) ^ (v >>> 3)) >>> 0;
+const ttsSig1 = v => (ttsRotr(v, 17) ^ ttsRotr(v, 19) ^ (v >>> 10)) >>> 0;
+function ttsExpand(w, from) {
+  for (let i = from || 16; i < 64; i++) w[i] = (ttsSig1(w[i - 2]) + w[i - 7] + ttsSig0(w[i - 15]) + w[i - 16]) >>> 0;
+}
+function ttsCompress(state, words, firstRound) {
+  const k = firstRound === 14 ? TTS_SHA_PREFIX_K : TTS_SHA_K;
+  let [a, b, c, d, e, f, g, h] = state;
+  for (let i = firstRound || 0; i < 64; i++) {
+    const t1 = (h + (ttsRotr(e, 6) ^ ttsRotr(e, 11) ^ ttsRotr(e, 25)) + (g ^ (e & (f ^ g))) + k[i] + words[i]) >>> 0;
+    const t2 = ((ttsRotr(a, 2) ^ ttsRotr(a, 13) ^ ttsRotr(a, 22)) + ((a & b) | (c & (a | b)))) >>> 0;
+    h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+  }
+  return [a, b, c, d, e, f, g, h];
+}
+function ttsPrefixState(payload) {
+  const words = new Array(14).fill(0);
+  words.push((payload[0] << 16) | (payload[1] << 8) | payload[2]);
+  words.push(((payload[3] << 24) | (payload[4] << 16) | (payload[5] << 8) | payload[6]) >>> 0);
+  for (let i = 16; i < 30; i++) {
+    let value = TTS_SHA_PREFIX_SCHEDULE[i - 16] + (i === 16 ? (ttsSig1(words[14]) ^ TTS_S1_ADJ) >>> 0 : ttsSig1(words[i - 2]));
+    if (i >= 21) value += words[i - 7];
+    if (i === 29) value += (ttsSig0(words[14]) ^ TTS_S0_ADJ) >>> 0;
+    words.push(value >>> 0);
+  }
+  words.push((ttsSig1(words[28]) + words[23] + ttsSig0(words[15]) + words[14] + TTS_SHA_ADJ - TTS_SHA_K[14]) >>> 0);
+  ttsExpand(words, 31);
+  const working = ttsCompress(TTS_SHA_PREFIX_STATE, words, 14);
+  return TTS_SHA_INITIAL.map((v, i) => (v + working[i]) >>> 0);
+}
+function ttsShaDigest(payload) {
+  const msgLen = 57 + payload.length;
+  const pad = (((55 - msgLen) % 64) + 64) % 64;
+  const tail = new Uint8Array(payload.length - 7 + 1 + pad + 8);
+  tail.set(payload.subarray(7));
+  tail[payload.length - 7] = 0x80;
+  const tv = new DataView(tail.buffer);
+  const bits = msgLen * 8;
+  tv.setUint32(tail.length - 8, Math.floor(bits / 2 ** 32));
+  tv.setUint32(tail.length - 4, bits >>> 0);
+  let state = ttsPrefixState(payload);
+  for (let off = 0; off < tail.length; off += 64) {
+    const words = [];
+    for (let i = 0; i < 16; i++) words.push(tv.getUint32(off + i * 4));
+    ttsExpand(words);
+    const working = ttsCompress(state, words, 0);
+    state = state.map((v, i) => (v + working[i]) >>> 0);
+  }
+  const digest = new Uint8Array(32);
+  const dv = new DataView(digest.buffer);
+  state.forEach((v, i) => dv.setUint32(i * 4, v));
+  return digest;
+}
+function ttsCs64(payload, digest) {
+  const byteLength = Math.ceil((payload.length + 1) / 8) * 8;
+  const bytes = new Uint8Array(byteLength);
+  bytes.set(payload, 1);
+  const bv = new DataView(bytes.buffer);
+  const words = [];
+  for (let off = 0; off < byteLength; off += 4) words.push(bv.getUint32(off, true));
+  const dv = new DataView(digest.buffer, digest.byteOffset, digest.byteLength);
+  const keyA = (dv.getUint32(0, true) | 1) >>> 0;
+  const keyB = (dv.getUint32(4, true) | 1) >>> 0;
+  const factors = [Math.imul(keyA, TTS_CS_FACTOR) >>> 0, Math.imul(keyB, TTS_CS_FACTOR) >>> 0];
+  const terms = TTS_CS_COEFF.map(([c], i) => Math.imul(c, factors[i % 2]) >>> 0);
+  const offsets = TTS_CS_COEFF.map(([, o]) => o);
+  words.forEach((word, i) => {
+    const even = i % 2 === 0;
+    let term = Math.imul(word, even ? keyA : keyB);
+    let offset = Math.imul(ttsRol16(word), even ? 0xef0569fb : 0xc31713db);
+    if (i === 0) { term += Math.imul(TTS_CS_A0, factors[0]); offset += TTS_CS_A1; }
+    terms.push(term >>> 0); offsets.push(offset >>> 0);
+  });
+  let swapAcc = 0, swapLast = 0, state = 0, acc = 0;
+  for (let i = 0; i < terms.length; i += 2) {
+    const x = terms[i], y = terms[i + 1];
+    let q = Math.imul(ttsRol16((offsets[i] + x) >>> 0), 0x76f50f34) >>> 0;
+    swapAcc = (swapAcc + Math.imul(ttsRol16(q), 0xc3efea97) + q) >>> 0;
+    q = Math.imul(ttsRol16((offsets[i + 1] + y) >>> 0), 0x1881ce3c) >>> 0;
+    swapLast = (Math.imul(ttsRol16(q), 0x35bd1ec9) + q) >>> 0;
+    swapAcc = (swapAcc + swapLast) >>> 0;
+    state = (Math.imul(state, keyA) + x) >>> 0;
+    state = Math.imul(ttsRol16(state), 0xcf98b111) >>> 0;
+    state = Math.imul(ttsRol16(state), 0x87085b9f) >>> 0;
+    state = Math.imul(ttsRol16(state), 0x12ceb96d) >>> 0;
+    state = Math.imul(ttsRol16(state), 0x257e1d83) >>> 0;
+    acc = (acc + state) >>> 0;
+    let t = (Math.imul(state, keyB) + y) >>> 0;
+    t = Math.imul(ttsRol16(t), 0xa27416f5) >>> 0;
+    t = Math.imul(ttsRol16(t), 0xd38396ff) >>> 0;
+    t = Math.imul(ttsRol16(t), 0x7c932b89) >>> 0;
+    state = Math.imul(ttsRol16(t), 0xbfa49f69) >>> 0;
+    acc = (acc + state) >>> 0;
+  }
+  return [(swapLast ^ state) >>> 0, (swapAcc ^ acc) >>> 0];
+}
+function ttsHex(bytes) { return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function ttsSecMsGec() {
+  let t = Math.floor(Date.now() / 1000) + TTS_WIN_EPOCH;
+  t -= t % 300;
+  const ticks = (BigInt(t) * 10000000n).toString();
+  const payload = new TextEncoder().encode(ticks + TTS_TOKEN);
+  const digest = ttsShaDigest(payload);
+  const cs = new Uint8Array(8);
+  const dv = new DataView(cs.buffer);
+  ttsCs64(payload, digest).forEach((w, i) => dv.setUint32(i * 4, w, true));
+  return ttsHex(cs) + '-' + ttsHex(digest);
+}
+function ttsStamp() { return new Date().toISOString().replace(/[-:.]/g, '').slice(0, -1); }
+function ttsFrame(headers, body) {
+  const h = Object.assign({ 'X-Timestamp': ttsStamp() }, headers);
+  return Object.keys(h).map(k => k + ':' + h[k]).join('\r\n') + '\r\n\r\n' + body;
+}
+function escapeXmlTts(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+}
+function ttsMuId() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+async function edgeTts(text, voiceName) {
+  const connectionId = crypto.randomUUID().replace(/-/g, '');
+  const url = TTS_URL + '?TrustedClientToken=' + TTS_TOKEN +
+    '&Sec-MS-GEC=' + encodeURIComponent(ttsSecMsGec()) +
+    '&Sec-MS-GEC-Version=2-' + TTS_VER +
+    '&ConnectionId=' + connectionId;
+  const up = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Cache-Control': 'no-cache',
+      'Pragma': 'no-cache',
+      'Sec-WebSocket-Version': '13',
+      'Upgrade': 'websocket',
+      'Cookie': 'muid=' + ttsMuId() + ';',
+    },
+  });
+  if (up.status !== 101 || !up.webSocket) {
+    throw new Error('Edge TTS: рукопожатие не удалось, статус ' + up.status);
+  }
+  const ws = up.webSocket;
+  ws.accept();
+  const requestId = crypto.randomUUID().replace(/-/g, '');
+  return await new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0, settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { ws.close(); } catch (_) {}
+      if (err) reject(err);
+      else if (!total) reject(new Error('Edge TTS: пришло пустое аудио'));
+      else {
+        const out = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { out.set(c, off); off += c.length; }
+        resolve(out);
+      }
+    };
+    const timer = setTimeout(() => finish(new Error('Edge TTS: таймаут')), 25000);
+    ws.addEventListener('message', ev => {
+      const d = ev.data;
+      if (typeof d === 'string') {
+        if (d.indexOf('Path:turn.end') >= 0) finish();
+        return;
+      }
+      let bytes;
+      if (d instanceof ArrayBuffer) bytes = new Uint8Array(d);
+      else if (ArrayBuffer.isView(d)) bytes = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+      else return;
+      if (bytes.length < 2) return;
+      const hl = (bytes[0] << 8) | bytes[1];
+      if (bytes.length < 2 + hl) return;
+      const headerText = new TextDecoder().decode(bytes.slice(2, 2 + hl));
+      if (headerText.indexOf('Path:audio') < 0) return;
+      const body = bytes.slice(2 + hl);
+      if (body.length) { chunks.push(body); total += body.length; }
+    });
+    ws.addEventListener('close', () => finish(total ? null : new Error('Edge TTS: соединение закрыто без аудио')));
+    ws.addEventListener('error', () => finish(new Error('Edge TTS: ошибка соединения')));
+    const cfg = JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } });
+    const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voiceName + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + escapeXmlTts(text) + '</prosody></voice></speak>';
+    ws.send(ttsFrame({ 'Content-Type': 'application/json; charset=utf-8', 'Path': 'speech.config' }, cfg));
+    ws.send(ttsFrame({ 'X-RequestId': requestId, 'Content-Type': 'application/ssml+xml', 'Path': 'ssml' }, ssml));
+  });
+}
+async function handleTts(request) {
+  if (request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
+  let data = {};
+  try { data = await request.json(); } catch (_) { data = {}; }
+  const text = String(data.text || '').replace(/\s+/g, ' ').trim();
+  if (!text) return json(400, { error: 'Нет текста для озвучки.' });
+  if (text.length > 3000) return json(400, { error: 'Текст длиннее 3000 символов.' });
+  const voice = TTS_VOICES[data.voice] ? data.voice : 'ru-RU-SvetlanaNeural';
+  try {
+    const mp3 = await edgeTts(text, TTS_VOICES[voice]);
+    return new Response(mp3, {
+      status: 200,
+      headers: {
+        ...CORS,
+        'Content-Type': 'audio/mpeg',
+        'Cache-Control': 'no-store',
+        'x-tts-voice': voice,
+      },
+    });
+  } catch (e) {
+    const m = String(e && e.message || e);
+    return json(502, { error: 'Не вышло озвучить: ' + m, detail: m });
+  }
+}
+
 async function handleApi(request, url) {
   if (request.method === 'OPTIONS') return new Response('', { status: 204, headers: CORS });
   const path = url.pathname;
+  if (path === '/api/tts') return handleTts(request);
   const key = cleanKey(request.headers.get('x-api-key'));
   let data = {};
   try { data = await request.json(); } catch (_) { data = {}; }

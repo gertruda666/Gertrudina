@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-live-speech-v12">
+<meta name="gtr-version" content="2026-12-25-edge-tts-v13">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -225,8 +225,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup">
         <select id="voice-pick" aria-label="Голос Гертруды">
-          <option value="milena">Милена (улучшенный)</option>
-          <option value="katya">Катя (улучшенный)</option>
+          <option value="ru-RU-SvetlanaNeural">Светлана (ru-RU-SvetlanaNeural)</option>
+          <option value="ru-RU-DmitryNeural">Дмитрий (ru-RU-DmitryNeural)</option>
         </select>
       </div>
       <div class="setgroup">
@@ -290,7 +290,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true,voicePick:'milena'}}
+function blank(){return{name:'',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural'}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -319,7 +319,7 @@ function load(){
     if(!s.avatar)s.avatar='';
     if(!s.lastSend)s.lastSend=0;
     if(typeof s.voiceMode!=='boolean')s.voiceMode=true;
-    if(s.voicePick!=='milena'&&s.voicePick!=='katya')s.voicePick='milena';
+    if(s.voicePick!=='ru-RU-SvetlanaNeural'&&s.voicePick!=='ru-RU-DmitryNeural')s.voicePick='ru-RU-SvetlanaNeural';
     if(!s.customUrl)s.customUrl='';
     if(!s.customModel)s.customModel='';
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'});
@@ -1124,9 +1124,10 @@ if(synth){
   setTimeout(loadVoices,600);
 }
 // голоса из списка в настройках
+// голоса браузера для запасного варианта (Edge TTS не ответил)
 var VOICE_PREFS=[
-  {id:'milena',re:/milena|милена/i},
-  {id:'katya',re:/katya|катя/i}
+  {id:'ru-RU-SvetlanaNeural',re:/svetlana|светлана/i},
+  {id:'ru-RU-DmitryNeural',re:/dmitry|дмитрий/i}
 ];
 function voiceText(v){return ((v.name||'')+' '+(v.voiceURI||'')).toLowerCase()}
 function pickVoice(){
@@ -1136,7 +1137,8 @@ function pickVoice(){
   for(var i=0;i<VOICE_PREFS.length;i++)if(VOICE_PREFS[i].id===S.voicePick)pref=VOICE_PREFS[i];
   if(!pref)return null;
   var found=all.filter(function(v){return pref.re.test(voiceText(v))});
-  // выбранного голоса нет в системе — молчим, без ошибок в консоль
+  // выбранного голоса нет в системе — берём любой русский голос браузера
+  if(!found.length)found=all.filter(function(v){return /ru[-_]RU|русск/i.test(voiceText(v)+' '+(v.lang||''))});
   if(!found.length)return null;
   // если имён несколько, берём улучшенный и локальный
   found.sort(function(a,b){
@@ -1146,8 +1148,12 @@ function pickVoice(){
   });
   return found[0];
 }
-var speechGen=0;
-function speechCancel(){speechGen++;if(synth){try{synth.cancel()}catch(e){}}}
+var speechGen=0,ttsAudio=null,ttsUrl=null;
+function stopTtsAudio(){
+  if(ttsAudio){try{ttsAudio.onended=ttsAudio.onerror=null;ttsAudio.pause()}catch(e){}ttsAudio=null}
+  if(ttsUrl){try{URL.revokeObjectURL(ttsUrl)}catch(e){}ttsUrl=null}
+}
+function speechCancel(){speechGen++;stopTtsAudio();if(synth){try{synth.cancel()}catch(e){}}}
 // режем текст на смысловые фразы, чтобы между ними делать паузы
 function speechChunks(t){
   var parts=t.match(/[^.!?…,;:]+[.!?…,;:]*/g)||[t];
@@ -1186,12 +1192,43 @@ function whenVoices(cb){
   try{synth.addEventListener('voiceschanged',function(){loadVoices();if(voices.length)fin()},{once:true})}catch(_){}
   setTimeout(fin,700);
 }
+// Edge TTS через свой серверный эндпоинт /api/tts: получаем mp3 и играем через <audio>. При ошибке — тихий откат на браузерную озвучку.
+function edgeSpeak(t,gen){
+  return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,voice:S.voicePick}),cache:'no-store'})
+    .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.blob()})
+    .then(function(b){
+      if(!b||!b.size)throw new Error('пустое аудио');
+      if(gen!==speechGen)return;
+      return new Promise(function(ok,fail){
+        var url=URL.createObjectURL(b);ttsUrl=url;
+        var a=new Audio(url);ttsAudio=a;
+        a.onended=function(){stopTtsAudio();ok()};
+        a.onerror=function(){stopTtsAudio();fail(new Error('audio error'))};
+        var p=a.play();
+        if(p&&p.catch)p.catch(function(e){stopTtsAudio();fail(e)});
+      });
+    });
+}
 function speakReply(text){
   if(!S.voiceMode)return;
-  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){logSpeechErr('speechSynthesis недоступен, ответ не озвучен');return}
   var t=cleanForSpeech(text);
   if(!t)return;
   t=t.slice(0,3000);
+  speechCancel();
+  var gen=speechGen;
+  if(typeof fetch==='function'&&typeof Audio!=='undefined'){
+    edgeSpeak(t,gen).catch(function(e){
+      if(gen!==speechGen)return;
+      try{console.warn('[Гертруда] Edge TTS не ответил, читаю голосом браузера: '+(e&&e.message||e))}catch(_){}
+      speakBrowser(t,gen);
+    });
+    return;
+  }
+  speakBrowser(t,gen);
+}
+// старая браузерная озвучка (Web Speech API) — запасной путь и тихий откат
+function speakBrowser(t,gen){
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){logSpeechErr('speechSynthesis недоступен, ответ не озвучен');return}
   // иногда начинаем с короткого междометия, чтобы звучало живее
   speakCount++;
   if(speakCount%3===0&&!/^(слушай|хм|ну|ой|ох|эх|ага|да)\b/i.test(t)){
@@ -1199,8 +1236,6 @@ function speakReply(text){
   }
   var chunks=speechChunks(t);
   if(!chunks.length)return;
-  speechCancel();
-  var gen=speechGen;
   whenVoices(function(){
     if(gen!==speechGen)return;
     var v=pickVoice(),idx=0;
