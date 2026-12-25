@@ -1602,8 +1602,7 @@ setInterval(function(){runInitiative();checkReminders()},60*1000);
 function sendMsg(){
   var v=$('inp').value.trim();
   if(!v&&!pendingImg)return;
-  speechCancel();
-  unlockSpeech();
+  if(S.voiceMode){speechCancel();unlockSpeech();}
   var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
   fillStamp(m);
   if(pendingImg)m.img=pendingImg;
@@ -1616,9 +1615,9 @@ function sendMsg(){
   scheduleBatch();
   setTimeout(save,0);
 }
-$('send').addEventListener('click',function(){unlockSpeech();sendMsg()});
+$('send').addEventListener('click',function(){if(S.voiceMode)unlockSpeech();sendMsg()});
 function autoGrow(){var i=$('inp');if(!i)return;i.style.height='auto';i.style.height=Math.min(i.scrollHeight,120)+'px'}
-$('inp').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();unlockSpeech();sendMsg()}});
+$('inp').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(S.voiceMode)unlockSpeech();sendMsg()}});
 $('inp').addEventListener('input',autoGrow);
 
 // --- фото ---
@@ -1826,7 +1825,7 @@ function renderVoiceUI(){
 if(synth){
   try{
     document.addEventListener('visibilitychange',function(){
-      if(!document.hidden&&synth.paused){try{synth.resume()}catch(_){}}
+      if(S.voiceMode&&!document.hidden&&synth.paused){try{synth.resume()}catch(_){}}
     });
   }catch(_){}
 }
