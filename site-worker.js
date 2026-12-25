@@ -485,11 +485,16 @@ async function edgeTts(text, voiceName, endpoint) {
     ws.send('X-RequestId:' + requestId + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + ttsStamp() + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
   });
 }
+// Эмодзи (Unicode) убираем перед озвучкой: Edge TTS их не читает, а иногда сбивается.
+const TTS_EMOJI_RE = /([0-9#*]\u{FE0F}?\u{20E3})|[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{1F1E6}-\u{1F1FF}\u{1F3F4}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu;
+function stripEmojiTts(s) {
+  return String(s).replace(TTS_EMOJI_RE, ' ');
+}
 async function handleTts(request) {
   if (request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
   let data = {};
   try { data = await request.json(); } catch (_) { data = {}; }
-  const text = String(data.text || '').replace(/\s+/g, ' ').trim();
+  const text = stripEmojiTts(data.text || '').replace(/\s+/g, ' ').trim();
   if (!text) return json(400, { error: 'Нет текста для озвучки.' });
   if (text.length > 3000) return json(400, { error: 'Текст длиннее 3000 символов.' });
   const voice = TTS_VOICES[data.voice] ? data.voice : 'ru-RU-SvetlanaNeural';
