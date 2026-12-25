@@ -252,7 +252,11 @@ async function callCustom(key, data) {
 const TTS_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 const TTS_VER = '143.0.3650.75';
 const TTS_WIN_EPOCH = 11644473600;
-const TTS_URL = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
+// Октябрь 2026: Microsoft перенесла синтез на api.msedgeservices.com; старый хост оставлен запасным.
+const TTS_URLS = [
+  { url: 'https://api.msedgeservices.com/tts/cognitiveservices/websocket/v1', sub: true },
+  { url: 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1', sub: false },
+];
 const TTS_VOICES = {
   'ru-RU-SvetlanaNeural': 'Microsoft Server Speech Text to Speech Voice (ru-RU, SvetlanaNeural)',
   'ru-RU-DmitryNeural': 'Microsoft Server Speech Text to Speech Voice (ru-RU, DmitryNeural)',
@@ -398,15 +402,18 @@ function ttsMuId() {
   crypto.getRandomValues(b);
   return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
-async function edgeTts(text, voiceName) {
+async function edgeTts(text, voiceName, endpoint) {
   const connectionId = crypto.randomUUID().replace(/-/g, '');
-  const url = TTS_URL + '?TrustedClientToken=' + TTS_TOKEN +
+  const ep = endpoint || TTS_URLS[0];
+  const url = ep.url + '?TrustedClientToken=' + TTS_TOKEN +
     '&Sec-MS-GEC=' + encodeURIComponent(ttsSecMsGec()) +
     '&Sec-MS-GEC-Version=2-' + TTS_VER +
-    '&ConnectionId=' + connectionId;
+    '&ConnectionId=' + connectionId +
+    (ep.sub ? '&Ocp-Apim-Subscription-Key=' + TTS_TOKEN : '');
   const up = await fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+      'Accept-Encoding': 'gzip, deflate, br, zstd',
       'Accept-Language': 'en-US,en;q=0.9',
       'Cache-Control': 'no-cache',
       'Pragma': 'no-cache',
@@ -472,7 +479,7 @@ async function edgeTts(text, voiceName) {
       closeInfo = 'error ' + (ev && ev.message || '');
       finish(new Error('Edge TTS: ошибка соединения'));
     });
-    const cfg = JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } });
+    const cfg = JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'true', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } });
     const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voiceName + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + escapeXmlTts(text) + '</prosody></voice></speak>';
     ws.send('X-Timestamp:' + ttsStamp() + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' + cfg + '\r\n');
     ws.send('X-RequestId:' + requestId + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + ttsStamp() + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
@@ -488,9 +495,9 @@ async function handleTts(request) {
   const voice = TTS_VOICES[data.voice] ? data.voice : 'ru-RU-SvetlanaNeural';
   // Edge иногда рвёт соединение без аудио — пробуем до 3 раз с короткой паузой
   let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const mp3 = await edgeTts(text, TTS_VOICES[voice]);
+      const mp3 = await edgeTts(text, TTS_VOICES[voice], TTS_URLS[attempt % 2]);
       return new Response(mp3, {
         status: 200,
         headers: {
