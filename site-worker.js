@@ -155,7 +155,7 @@ async function gigaFile(auth, fileId) {
 
 // ---------- Groq (OpenAI-compatible, free tier) ----------
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'llama-3.1-8b-instant';
+const GROQ_MODEL = 'openai/gpt-oss-20b';
 function squashImages(messages) {
   return (messages || []).map(msg => {
     if (!Array.isArray(msg.content)) return msg;
@@ -168,7 +168,7 @@ function squashImages(messages) {
   });
 }
 async function callGroq(key, data) {
-  // Единственная модель для Groq — llama-3.1-8b-instant.
+  // Единственная модель для Groq — openai/gpt-oss-20b.
   const model = GROQ_MODEL;
   let r;
   try {

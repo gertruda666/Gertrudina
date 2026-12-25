@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-groq-errors-v9">
+<meta name="gtr-version" content="2026-12-25-groq-gpt-oss-20b-v10">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1012,7 +1012,7 @@ async function processOne(m){
       var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
-      if(prov==='groq'){b.model='llama-3.1-8b-instant'}
+      if(prov==='groq'){b.model='openai/gpt-oss-20b'}
       return b;
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
