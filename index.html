@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-voice-select-v5">
+<meta name="gtr-version" content="2026-12-25-fast-send-v6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -738,39 +738,10 @@ function scrollDown(){
 function newTypingStatus(){
   var el=document.createElement('div');el.className='typing-status';el.textContent='Гертруда печатает... ⌨️';return el;
 }
-// посимвольный вывод ответа: таймеры короткие, прокрутка только если чат был внизу
+// ответ показывается сразу, без посимвольной задержки
 function typewrite(el,text,status){
-  var full=String(text||'');
-  var shown=full.replace(/<img\b[^>]*>/gi,'').replace(/\s+/g,' ').trim();
-  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function finish(){
-    if(status&&status.parentNode)status.parentNode.removeChild(status);
-    el.textContent='';renderAssistant(el,full);chatBottom();
-  }
-  if(reduce||!shown){finish();return}
-  el.textContent='';
-  var i=0,n=shown.length;
-  var mainEl=$('main');
-  var pin=!mainEl||(mainEl.scrollHeight-mainEl.scrollTop-mainEl.clientHeight)<160;
-  function step(){
-    if(!el.isConnected)return;
-    if(i>=n){finish();return}
-    i++;el.textContent=shown.slice(0,i);
-    if(pin){
-      if(mainEl&&i%10===0&&(mainEl.scrollHeight-mainEl.scrollTop-mainEl.clientHeight)>400)pin=false;
-      scrollDown();
-    }
-    setTimeout(step,TYPE_DELAY);
-  }
-  step();
-}
-function animateLastAssistant(text){
-  var bs=$('msgs').querySelectorAll('.grow .bub.g');
-  if(!bs.length)return;
-  var g=bs[bs.length-1],row=g.parentNode;
-  var st=newTypingStatus();
-  if(row&&row.parentNode)row.parentNode.insertBefore(st,row.nextSibling);
-  typewrite(g,text,st);
+  if(status&&status.parentNode)status.parentNode.removeChild(status);
+  el.textContent='';renderAssistant(el,String(text||''));chatBottom();
 }
 function renderChat(){
   var box=$('msgs');box.innerHTML='';
@@ -907,7 +878,7 @@ function extractAnswer(res){
   return 'Не ответила, попробуй ещё раз';
 }
 // Повторы тихие: без сообщений в чате. Задержки минимальные.
-var RETRY_DELAYS=[800,1600,3000];
+var RETRY_DELAYS=[400,800,1500];
 var MAX_RETRIES=RETRY_DELAYS.length;
 async function requestWithRetries(provider,key,buildBody){
   var res=null;
@@ -960,8 +931,8 @@ function addAssistant(text,spoken){
   var msg={role:'assistant',content:text};
   fillStamp(msg);
   if(spoken)msg.spoken=true;
-  S.chat.push(msg);save();renderChat();
-  animateLastAssistant(text);
+  S.chat.push(msg);renderChat();
+  setTimeout(save,0);
   if(spoken&&S.voiceMode)speakReply(text);
 }
 async function processOne(m){
@@ -969,8 +940,6 @@ async function processOne(m){
   var retry=function(){sendQueue.push(m);pump()};
   try{
     var provider=S.provider;
-    var problem=providerSetupProblem();
-    if(problem){rmBubble(w);openSettingsHint(problem);return}
     var idx=S.chat.indexOf(m);
     // последние 8 сообщений (4 реплики туда-обратно) — контекст разговора
     var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-8);
@@ -1022,18 +991,17 @@ async function pump(){
 function sendMsg(){
   var v=$('inp').value.trim();
   if(!v&&!pendingImg)return;
-  var problem=providerSetupProblem();
-  if(problem){openSettingsHint(problem);return}
   speechCancel();
   unlockSpeech();
   var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
   fillStamp(m);
   if(pendingImg)m.img=pendingImg;
-  S.chat.push(m);save();renderChat();
+  S.chat.push(m);renderChat();
   $('inp').value='';autoGrow();clearImg();
-  // сообщение всегда принимается: если Гертруда ещё отвечает или ждёт паузу — оно в очереди
+  // запрос уходит сразу, без проверок и записи в localStorage в момент клика
   sendQueue.push(m);
   pump();
+  setTimeout(save,0);
 }
 $('send').addEventListener('click',function(){unlockSpeech();sendMsg()});
 function autoGrow(){var i=$('inp');if(!i)return;i.style.height='auto';i.style.height=Math.min(i.scrollHeight,120)+'px'}
