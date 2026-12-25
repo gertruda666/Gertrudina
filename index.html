@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-voice-fix-v3">
+<meta name="gtr-version" content="2026-12-25-voice-select-v5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -34,8 +34,8 @@
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font:15px/1.5 "Inter","Roboto","PT Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer;border:none;border-radius:12px;color:var(--text)}
-input,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;width:100%;-webkit-appearance:none;appearance:none}
-input:focus,textarea:focus{outline:2px solid var(--accent-strong);outline-offset:1px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;width:100%;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent-strong);outline-offset:1px}
 .screen{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
 .login-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 22px;max-width:340px;width:100%;text-align:center;box-shadow:0 8px 24px rgba(255,182,193,.25)}
 .face{font-size:52px;line-height:1}
@@ -222,6 +222,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <p class="dgr" style="margin-top:8px">Гертруда отвечает голосом, а ты можешь говорить голосом: зажми 🎙️ и отпусти, чтобы отправить. Нажми ещё раз во время ответа — Гертруда замолчит.</p>
       </div>
       <div class="setgroup">
+        <select id="voice-pick" aria-label="Голос Гертруды">
+          <option value="milena">Милена (улучшенный)</option>
+          <option value="katya">Катя (улучшенный)</option>
+        </select>
+      </div>
+      <div class="setgroup">
         <div class="lbl">Аватар Гертруды</div>
         <div class="ava-row">
           <div class="ava avabig" id="ava-prev">🎀</div>
@@ -282,7 +288,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true}}
+function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[],avatar:'',lastSend:0,voiceMode:true,voicePick:'milena'}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -307,6 +313,7 @@ function load(){
     if(!s.avatar)s.avatar='';
     if(!s.lastSend)s.lastSend=0;
     if(typeof s.voiceMode!=='boolean')s.voiceMode=true;
+    if(s.voicePick!=='milena'&&s.voicePick!=='katya')s.voicePick='milena';
     if(!s.customUrl)s.customUrl='';
     if(!s.customModel)s.customModel='';
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'});
@@ -537,6 +544,7 @@ function renderSettings(){
   $('key-state').textContent=keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён';
   $('voice-on').classList.toggle('act',S.voiceMode!==false);
   $('voice-off').classList.toggle('act',S.voiceMode===false);
+  $('voice-pick').value=S.voicePick;
   renderVoiceUI();
   renderAvaUI();
 }
@@ -558,6 +566,7 @@ $('name-save').addEventListener('click',function(){
 });
 $('voice-on').addEventListener('click',function(){S.voiceMode=true;save();renderSettings()});
 $('voice-off').addEventListener('click',function(){S.voiceMode=false;speechCancel();stopMic();save();renderSettings()});
+$('voice-pick').addEventListener('change',function(){S.voicePick=this.value;save();renderSettings()});
 
 // --- аватар ---
 function renderAva(){
@@ -1068,33 +1077,28 @@ if(synth){
   try{if('onvoiceschanged' in synth)synth.onvoiceschanged=loadVoices}catch(e){}
   setTimeout(loadVoices,600);
 }
-// женские и тёплые голоса: ищем по словам female/woman/жен, warm/тёпл, и по женским именам
-var V_FEMALE=/female|woman|girl|жен|девуш|milena|alena|alyona|svetlana|katya|irina|olga|yulia|julia|natal|elena|tatyana|kseniya|sofiya|dariya|vera|мария|милена|алёна|светлана|ирина|ольга|яндекс|yandex/i;
-var V_NATURAL=/natural|expressive|warm|тёпл|тепл|neural|premium|enhanced|нейро/i;
-var V_MALE=/\bmale\b|\bman\b|yuri|юрий|artem|pavel|dmitr|maxim|maksim|dmitry|andrey|sergey|robot|робот/i;
+// голоса из списка в настройках
+var VOICE_PREFS=[
+  {id:'milena',re:/milena|милена/i},
+  {id:'katya',re:/katya|катя/i}
+];
 function voiceText(v){return ((v.name||'')+' '+(v.voiceURI||'')).toLowerCase()}
 function pickVoice(){
   loadVoices();
   var all=voices.slice();
-  // только русский голос: в названии (или языке) есть ru-RU или «русский»
-  var ru=all.filter(function(v){
-    var t=voiceText(v)+' '+(v.lang||'');
-    return /ru[-_]RU|русск/i.test(t);
+  var pref=null;
+  for(var i=0;i<VOICE_PREFS.length;i++)if(VOICE_PREFS[i].id===S.voicePick)pref=VOICE_PREFS[i];
+  if(!pref)return null;
+  var found=all.filter(function(v){return pref.re.test(voiceText(v))});
+  // выбранного голоса нет в системе — молчим, без ошибок в консоль
+  if(!found.length)return null;
+  // если имён несколько, берём улучшенный и локальный
+  found.sort(function(a,b){
+    var sa=(/enhanced|premium|natural|neural|улучш/i.test(voiceText(a))?4:0)+(/ru[-_]RU|русск/i.test(voiceText(a)+' '+(a.lang||''))?2:0)+(a.localService?1:0);
+    var sb=(/enhanced|premium|natural|neural|улучш/i.test(voiceText(b))?4:0)+(/ru[-_]RU|русск/i.test(voiceText(b)+' '+(b.lang||''))?2:0)+(b.localService?1:0);
+    return sb-sa;
   });
-  if(!ru.length){console.error('No Russian voice found on this device');return null}
-  function score(v){
-    var t=voiceText(v),s=0;
-    if(V_NATURAL.test(t))s+=20;
-    if(/natural|expressive/i.test(t))s+=10;
-    if(/warm|тёпл|тепл/i.test(t))s+=6;
-    if(/female/i.test(t))s+=4;
-    if(v.localService)s+=1;
-    return s;
-  }
-  ru.sort(function(a,b){return score(b)-score(a)});
-  var best=ru[0];
-  try{console.log('[Гертруда] Голос озвучки: '+best.name+' ('+best.lang+')')}catch(_){}
-  return best;
+  return found[0];
 }
 var speechGen=0;
 function speechCancel(){speechGen++;if(synth){try{synth.cancel()}catch(e){}}}
