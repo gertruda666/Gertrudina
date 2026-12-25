@@ -54,7 +54,7 @@ exports.handler = async (event) => {
     }
 
     const out = await r.text();
-    if (r.ok) return { statusCode: 200, headers: CORS, body: out };
+    if (r.ok) return { statusCode: 200, headers: { ...CORS, 'x-upstream-status': String(r.status) }, body: out };
 
     let detail = '';
     try {
@@ -71,7 +71,7 @@ exports.handler = async (event) => {
     } else if (detail) {
       msg = 'Ошибка API: ' + String(detail).slice(0, 300);
     }
-    return { statusCode: 502, headers: CORS, body: JSON.stringify({ error: msg, api_status: r.status, detail: String(detail || out).slice(0, 500) }) };
+    return { statusCode: 502, headers: { ...CORS, 'x-upstream-status': String(r.status) }, body: JSON.stringify({ error: msg, api_status: r.status, detail: String(detail || out).slice(0, 500) }) };
   } catch (e) {
     return res(500, { error: 'Ошибка функции: ' + String(e) });
   }

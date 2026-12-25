@@ -36,16 +36,10 @@ exports.handler = async (event) => {
     });
 
     let r = await callZai();
-    for (let attempt = 0; !r.ok && r.status === 429 && attempt < 2; attempt++) {
-      let waitMs = (attempt + 1) * 2000;
-      const ra = Number(r.headers.get('retry-after'));
-      if (ra > 0 && ra <= 5) waitMs = ra * 1000;
-      await new Promise(ok => setTimeout(ok, waitMs));
-      r = await callZai();
-    }
+    // 429 is not retried here on purpose: the client owns the retry policy (long pauses, max 2 attempts).
 
     const out = await r.text();
-    if (r.ok) return { statusCode: 200, headers: CORS, body: out };
+    if (r.ok) return { statusCode: 200, headers: { ...CORS, 'x-upstream-status': String(r.status) }, body: out };
 
     let msg = 'Z.ai ответил ошибкой (HTTP ' + r.status + ').';
     let detail = '';
@@ -56,11 +50,11 @@ exports.handler = async (event) => {
     if (r.status === 401 || r.status === 403 || /token expired|incorrect|invalid.*(key|token)|unauthorized|authentication/i.test(detail)) {
       msg = 'Z.ai отклонил ключ API (' + (detail ? '«' + detail + '»' : 'ошибка авторизации') + '). Похоже, ключ неверный, устарел или скопирован не полностью. Проверь его в личном кабинете Z.ai и вставь заново в Настройках.';
     } else if (r.status === 429) {
-      msg = 'Z.ai: слишком много запросов даже после повторных попыток. Подожди немного и попробуй ещё раз.';
+      msg = 'Z.ai: слишком много запросов. Подожди минуту и попробуй ещё раз.';
     } else if (detail) {
       msg = 'Ошибка Z.ai: ' + detail;
     }
-    return { statusCode: 502, headers: CORS, body: JSON.stringify({ error: msg, zai_status: r.status, detail: String(detail || out).slice(0, 500) }) };
+    return { statusCode: 502, headers: { ...CORS, 'x-upstream-status': String(r.status) }, body: JSON.stringify({ error: msg, zai_status: r.status, detail: String(detail || out).slice(0, 500) }) };
   } catch (e) {
     return res(500, { error: 'Ошибка функции: ' + String(e) });
   }
