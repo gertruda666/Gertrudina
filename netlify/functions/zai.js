@@ -24,7 +24,8 @@ exports.handler = async (event) => {
     if (!data.messages || !data.messages.length) return res(400, { error: 'Пустые сообщения' });
 
     const withImages = data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
-    const model = data.model || (withImages ? 'glm-4.5v' : 'glm-4.6');
+    // Free Flash models: no token charge and one request at a time keeps us inside the Z.ai rate limits.
+    const model = data.model || (withImages ? 'glm-4.6v-flash' : 'glm-4.7-flash');
 
     const callZai = () => fetch('https://api.z.ai/api/paas/v4/chat/completions', {
       method: 'POST',
@@ -32,11 +33,11 @@ exports.handler = async (event) => {
         'Authorization': 'Bearer ' + key,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model, messages: data.messages, temperature: 0.8 }),
+      body: JSON.stringify({ model, messages: data.messages, temperature: 0.8, max_tokens: 2048, stream: false }),
     });
 
     let r = await callZai();
-    // 429 is not retried here on purpose: the client owns the retry policy (long pauses, max 2 attempts).
+    // 429 is not retried here on purpose: the client retries silently with short delays and its own fallback.
 
     const out = await r.text();
     if (r.ok) return { statusCode: 200, headers: { ...CORS, 'x-upstream-status': String(r.status) }, body: out };

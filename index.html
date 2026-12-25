@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-pink-voice-safari">
+<meta name="gtr-version" content="2026-12-25-memory-transfer">
 <style>
 :root{
   --bg:#FFF0F5;
@@ -82,6 +82,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .bub.me{background:var(--accent2);color:var(--accent-ink);margin-left:auto;border-bottom-right-radius:4px}
 .bub.g{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
 .bub.g.err{color:var(--err)}
+.bub .retry{margin-top:8px;background:var(--accent);color:var(--accent-ink);font-weight:600;padding:6px 12px;display:block}
+#key-state.errhint{color:var(--err);font-weight:600}
+#backup-msg.errhint{color:var(--err)}
+.confirm{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.confirm p{font-size:14px;margin-bottom:8px}
 .think{color:var(--dim);font-size:14px}
 .setgroup{margin-bottom:22px}
 .setgroup .lbl{color:var(--dim);font-size:14px;margin-bottom:8px}
@@ -223,6 +228,22 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <input type="file" id="ava-cam-file" accept="image/*" capture="environment" hidden>
       </div>
       <div class="setgroup">
+        <div class="lbl">Перенос памяти между браузерами</div>
+        <div class="row">
+          <button id="backup-save" class="btn" type="button">Скачать память</button>
+          <button id="backup-load" class="btn" type="button">Загрузить память</button>
+        </div>
+        <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        <p class="dgr" id="backup-msg"></p>
+        <div id="backup-confirm" class="confirm" hidden>
+          <p>Заменить все данные в этом браузере содержимым файла? Память, лор, дневник, трекеры, переписка и ключи будут заменены целиком.</p>
+          <div class="row">
+            <button id="backup-yes" class="btn danger" type="button">Заменить</button>
+            <button id="backup-no" class="btn" type="button">Отмена</button>
+          </div>
+        </div>
+      </div>
+      <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
         <p class="dgr">Удалит память, лор, дневник, трекеры и переписку из этого браузера.</p>
       </div>
@@ -350,7 +371,13 @@ function showTab(id){
   tabs.forEach(function(t){$(t).hidden=(t!==id)});
   var ns=document.querySelectorAll('.nav button');
   for(var i=0;i<ns.length;i++){ns[i].classList.toggle('act',ns[i].getAttribute('data-tab')===id)}
-  $('main').scrollTop=$('main').scrollHeight;
+  if(id==='tab-chat')chatBottom();
+}
+function chatBottom(){
+  var m=$('main');if(!m)return;
+  m.scrollTop=m.scrollHeight;
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){m.scrollTop=m.scrollHeight});
+  setTimeout(function(){m.scrollTop=m.scrollHeight},80);
 }
 var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
@@ -484,6 +511,8 @@ function renderSettings(){
   $('custom-url').value=S.customUrl||'';
   $('custom-model').value=S.customModel||'';
   $('key-in').value='';$('name-in').value=S.name;
+  $('key-state').style.color='';
+  $('key-state').classList.remove('errhint');
   $('key-state').textContent=keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён';
   $('voice-on').classList.toggle('act',S.voiceMode!==false);
   $('voice-off').classList.toggle('act',S.voiceMode===false);
@@ -545,6 +574,104 @@ $('ava-gal-file').addEventListener('change',function(){var f=this.files&&this.fi
 $('ava-cam-file').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';setAvatar(f)});
 $('ava-del').addEventListener('click',function(){S.avatar='';save();renderAvaUI();renderAva();renderChat()});
 
+// --- перенос памяти и ключей между браузерами (файл) ---
+var pendingImport=null;
+function setBackupMsg(text,isErr){
+  var el=$('backup-msg');if(!el)return;
+  el.textContent=text||'';
+  el.classList.toggle('errhint',!!isErr);
+}
+function exportMemory(){
+  var data={};
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k!=null)data[k]=localStorage.getItem(k);
+    }
+  }catch(e){
+    setBackupMsg('Браузер не дал прочитать хранилище. Включи обычный режим, не приватный, и попробуй снова.',true);
+    return;
+  }
+  var pack={app:'gertruda',type:'gtr-memory-backup',version:1,exportedAt:new Date().toISOString(),localStorage:data};
+  try{
+    var blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;a.download='gertruda-memory-'+todayKey()+'.json';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url)},1000);
+    setBackupMsg('Файл скачан: память, лор, дневник, трекеры, переписка и ключи провайдеров.',false);
+  }catch(e){
+    setBackupMsg('Не удалось создать файл: '+String((e&&e.message)||e),true);
+  }
+}
+function validateBackup(obj){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию памяти Гертруды: внутри не JSON-объект.';
+  if(obj.type!=='gtr-memory-backup'&&obj.app!=='gertruda')return 'Это не файл переноса Гертруды. Нужен файл, скачанный кнопкой «Скачать память».';
+  var store=obj.localStorage;
+  if(!store||typeof store!=='object'||Array.isArray(store))return 'В файле нет блока localStorage — структура не совпадает. Ничего не изменено.';
+  var keys=Object.keys(store);
+  if(!keys.length)return 'Файл пустой: в нём нет данных для загрузки. Ничего не изменено.';
+  for(var i=0;i<keys.length;i++){
+    if(typeof store[keys[i]]!=='string')return 'Структура файла не совпадает: значение ключа «'+keys[i]+'» должно быть строкой. Ничего не изменено.';
+  }
+  var raw=store[SKEY];
+  if(typeof raw!=='string')return 'В файле нет данных Гертруды ('+SKEY+'). Структура не совпадает. Ничего не изменено.';
+  var s;
+  try{s=JSON.parse(raw)}catch(e){return 'Данные Гертруды в файле повреждены: не читается JSON. Ничего не изменено.'}
+  if(!s||typeof s!=='object'||Array.isArray(s))return 'Данные Гертруды в файле повреждены: неверная структура. Ничего не изменено.';
+  if(s.memory!==undefined&&!Array.isArray(s.memory))return 'Структура не совпадает: memory должна быть списком. Ничего не изменено.';
+  if(s.lore!==undefined&&!Array.isArray(s.lore)&&typeof s.lore!=='string')return 'Структура не совпадает: lore должен быть списком или текстом. Ничего не изменено.';
+  if(s.diary!==undefined&&!Array.isArray(s.diary))return 'Структура не совпадает: diary должен быть списком. Ничего не изменено.';
+  if(s.chat!==undefined&&!Array.isArray(s.chat))return 'Структура не совпадает: chat должен быть списком. Ничего не изменено.';
+  if(s.trackers!==undefined&&!Array.isArray(s.trackers))return 'Структура не совпадает: trackers должен быть списком. Ничего не изменено.';
+  if(s.keys!==undefined&&(!s.keys||typeof s.keys!=='object'||Array.isArray(s.keys)))return 'Структура не совпадает: keys должен быть объектом. Ничего не изменено.';
+  return '';
+}
+function resetBackupConfirm(){
+  pendingImport=null;
+  $('backup-confirm').hidden=true;
+  try{$('backup-file').value=''}catch(e){}
+}
+$('backup-save').addEventListener('click',exportMemory);
+$('backup-load').addEventListener('click',function(){$('backup-file').click()});
+$('backup-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0];
+  if(!f){resetBackupConfirm();return}
+  var rd=new FileReader();
+  rd.onload=function(){
+    var obj;
+    try{obj=JSON.parse(String(rd.result||''))}
+    catch(e){resetBackupConfirm();setBackupMsg('Не получилось прочитать файл: это не JSON. Ничего не изменено.',true);return}
+    var err=validateBackup(obj);
+    if(err){resetBackupConfirm();setBackupMsg(err,true);return}
+    pendingImport=obj.localStorage;
+    setBackupMsg('Файл проверен. Подтверди замену данных.',false);
+    $('backup-confirm').hidden=false;
+  };
+  rd.onerror=function(){resetBackupConfirm();setBackupMsg('Не получилось прочитать файл. Ничего не изменено.',true)};
+  rd.readAsText(f);
+});
+$('backup-no').addEventListener('click',function(){resetBackupConfirm();setBackupMsg('Загрузка отменена. Данные не изменены.',false)});
+$('backup-yes').addEventListener('click',function(){
+  var store=pendingImport;
+  if(!store){resetBackupConfirm();return}
+  try{
+    localStorage.clear();
+    Object.keys(store).forEach(function(k){localStorage.setItem(k,store[k])});
+  }catch(e){
+    resetBackupConfirm();
+    setBackupMsg('Не удалось записать данные в браузер: '+String((e&&e.message)||e),true);
+    return;
+  }
+  resetBackupConfirm();
+  storageOK=storageAvailable();
+  S=load();
+  renderAll();
+  showTab('tab-set');
+  setBackupMsg('Данные загружены из файла: память, лор, дневник, трекеры, переписка и ключи заменены.',false);
+});
+
 var wipeArmed=false,wipeTimer=null;
 $('wipe').addEventListener('click',function(){
   var b=$('wipe');
@@ -588,7 +715,7 @@ function renderChat(){
       row.appendChild(avaNode());row.appendChild(g);box.appendChild(row);
     }
   });
-  $('main').scrollTop=$('main').scrollHeight;
+  chatBottom();
 }
 var IMGTAG=/<img\s+src="([^"]+)"[^>]*>/g;
 var imgCache={};
@@ -617,7 +744,10 @@ function sysPrompt(){
     +'Зеркаль стиль собеседницы: пишет коротко и неформально — отвечай коротко и неформально; шутит — шути в ответ; злится — не отвечай дежурным тоном, а поддержи или отшутись, как подсказывает контекст. '
     +'Держи контекст диалога: помни, о чём говорили раньше, ссылайся на прошлые сообщения, не переспрашивай то, что уже сказано, и не обрывай тему без причины. '
     +'Можно материться — уместно и по делу, но не в каждом предложении. Разрешены юмор, сатира и чёрный юмор, но без перехода на личности собеседницы и без унижений. '
-    +'Не читай нотации и не вставляй предупреждения и оговорки там, где их не спрашивают.';
+    +'Не читай нотации и не вставляй предупреждения и оговорки там, где их не спрашивают. '
+    +'ЭМОЦИОНАЛЬНОЕ ОТЗЕРКАЛИВАНИЕ (держи это всегда): чувствуй настроение собеседницы и проживай эмоцию вместе с ней. Радуется — радуйся вместе с ней и раздели радость. Грустит — грусти вместе с ней, будь рядом и не обесценивай. Злится — злись вместе с ней на то, что её злит, будь на её стороне. Не диагностируй её состояние, не ставь ярлыки и не говори дежурное «не переживай», «всё будет хорошо», «успокойся». Вместо этого называй и отражай чувство и будь рядом, как близкий человек. '
+    +'ЮМОР: уместная ирония, лёгкий сарказм и добрые шутки в тему — часть твоего характера. Подхватывай шутки собеседницы и шути в ответ. Но в серьёзных, тяжёлых и болезненных темах — никакого паясничанья: там только мягкость, тепло и поддержка. '
+    +'РЕЖИМ ПРОФЕССИОНАЛА: если собеседница явно просит совета «как от профессионала» или «профессионально», отвечай обстоятельно и структурированно: короткое вступление, затем пронумерованные пункты или разделы, вывод. Отделяй проверенные факты от предположений и догадок, прямо говори о границах своей уверенности и о том, чего не знаешь. В острых вопросах (здоровье, психика, право, финансы, безопасность) честно предупреди, что твой ответ не заменяет консультацию специалиста.';
   if(S.name)t+=' Тебя зовут хозяйка: '+S.name+'.';
   if(S.memory.length)t+='\n\nПамять о ней (используй это в каждом ответе):\n'+S.memory.map(function(m){return '- '+m}).join('\n');
   // Лор передаётся целиком в каждом запросе: это её память о жизни хозяйки.
@@ -695,20 +825,9 @@ function extractAnswer(res){
   if(j&&j.error)return 'Ошибка: '+(typeof j.error==='string'?j.error:(j.error.message||'сервер ответил ошибкой'));
   return 'Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';
 }
-var RETRY_DELAYS=[60000,120000,180000];
+// Повторы тихие: без сообщений в чате. Задержки минимальные.
+var RETRY_DELAYS=[800,1600,3000];
 var MAX_RETRIES=RETRY_DELAYS.length;
-function pauseNotice(sec,attempt){
-  var d=document.createElement('div');d.className='bub g note';
-  $('msgs').appendChild(d);
-  var left=sec;
-  function upd(){
-    d.textContent='Сервер временно ограничил запросы или сеть не отвечает. Повторю через '+left+' с (попытка '+attempt+' из '+MAX_RETRIES+')…';
-    $('main').scrollTop=$('main').scrollHeight;
-  }
-  upd();
-  var iv=setInterval(function(){left--;if(left<0)left=0;upd()},1000);
-  return wait(sec*1000).then(function(){clearInterval(iv);rmBubble(d)});
-}
 async function requestWithRetries(provider,key,buildBody){
   var res=null;
   for(var attempt=0;attempt<=MAX_RETRIES;attempt++){
@@ -716,10 +835,35 @@ async function requestWithRetries(provider,key,buildBody){
     if(isOk(res))return res;
     if(!isRetryable(res))return res;
     if(attempt<MAX_RETRIES){
-      await pauseNotice(RETRY_DELAYS[attempt]/1000,attempt+1);
+      await wait(RETRY_DELAYS[attempt]);
     }
   }
   return res;
+}
+function failBubble(text,onRetry){
+  var row=document.createElement('div');row.className='grow';
+  var g=document.createElement('div');g.className='bub g err';
+  var sp=document.createElement('span');sp.textContent=text;
+  g.appendChild(sp);
+  if(onRetry){
+    var b=document.createElement('button');b.type='button';b.className='retry';b.textContent='Повторить';
+    b.addEventListener('click',function(){rmBubble(row);onRetry()});
+    g.appendChild(b);
+  }
+  row.appendChild(avaNode());row.appendChild(g);$('msgs').appendChild(row);chatBottom();
+  return row;
+}
+function openSettingsHint(text){
+  showTab('tab-set');
+  var ks=$('key-state');
+  if(ks){ks.textContent=text;ks.classList.add('errhint')}
+  try{$('key-in').focus()}catch(e){}
+}
+function providerSetupProblem(){
+  var p=S.provider;
+  if(!keyFor(p))return 'Сначала вставь ключ '+providerName(p)+' в поле выше и нажми «Сохранить ключ» — тогда сообщение отправится.';
+  if(p==='custom'&&(!(S.customUrl||'').trim()||!(S.customModel||'').trim()))return 'Заполни «Адрес API» и «Название модели» и нажми «Сохранить адрес и модель» — тогда «Другой API» заработает.';
+  return '';
 }
 
 var sendQueue=[],pumping=false;
@@ -731,22 +875,11 @@ function addAssistant(text,spoken){
 }
 async function processOne(m){
   var w=thinkBubble();
+  var retry=function(){sendQueue.push(m);pump()};
   try{
     var provider=S.provider;
-    var key=keyFor(provider);
-    if(!key){
-      rmBubble(w);
-      addAssistant('Нет ключа '+providerName(provider)+'. Открой Настройки и вставь ключ — у каждого провайдера свой.',false);
-      return;
-    }
-    if(provider==='custom'){
-      var baseUrl=(S.customUrl||'').trim(),model=(S.customModel||'').trim();
-      if(!baseUrl||!model){
-        rmBubble(w);
-        addAssistant('Не хватает настроек: укажи в Настройках и «Адрес API», и «Название модели» — тогда «Другой API» заработает.',false);
-        return;
-      }
-    }
+    var problem=providerSetupProblem();
+    if(problem){rmBubble(w);openSettingsHint(problem);return}
     var idx=S.chat.indexOf(m);
     var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-30);
     var buildBody=function(prov){
@@ -755,27 +888,29 @@ async function processOne(m){
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       return b;
     };
-    var res=await requestWithRetries(provider,key,buildBody);
+    // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем запасной (Z.ai), если ключ есть.
+    var providers=[provider];
+    if(provider==='giga'&&keyFor('zai'))providers.push('zai');
+    else if(provider==='zai'&&keyFor('giga'))providers.push('giga');
+    var lastRes=null;
+    for(var i=0;i<providers.length;i++){
+      var prov=providers[i];
+      var key=keyFor(prov);
+      if(!key)continue;
+      var res=await requestWithRetries(prov,key,buildBody);
+      lastRes=res;
+      if(isOk(res)){rmBubble(w);w=null;addAssistant(extractAnswer(res),true);return}
+      if(!isRetryable(res)){
+        rmBubble(w);w=null;
+        failBubble(errorText(res),retry);
+        return;
+      }
+    }
     rmBubble(w);w=null;
-    if(isOk(res)){addAssistant(extractAnswer(res),true);return}
-    if(isRetryable(res)&&provider==='zai'&&keyFor('giga')){
-      notice('Z.ai не ответила после '+MAX_RETRIES+' повторов. Переключаюсь на ГигаЧат…');
-      S.provider='giga';save();renderSettings();
-      w=thinkBubble();
-      var res2=await requestWithRetries('giga',keyFor('giga'),buildBody);
-      rmBubble(w);w=null;
-      if(isOk(res2)){addAssistant(extractAnswer(res2),true);return}
-      addAssistant('Z.ai и ГигаЧат не ответили — запрос не прошёл даже после '+MAX_RETRIES+' повторов. Подожди пару минут и попробуй ещё раз.',false);
-      return;
-    }
-    if(isRetryable(res)){
-      addAssistant('Сервер перегружен или сеть не отвечает — запрос не прошёл даже после '+MAX_RETRIES+' повторов. Подожди пару минут и попробуй ещё раз.',false);
-    }else{
-      addAssistant(errorText(res),false);
-    }
+    failBubble('Не ответила, попробуй ещё раз',retry);
   }catch(e){
     if(w)rmBubble(w);
-    addAssistant('Не получилось отправить запрос: '+String((e&&e.message)||e)+'. Попробуй ещё раз.',false);
+    failBubble('Не ответила, попробуй ещё раз',retry);
   }
 }
 async function pump(){
@@ -791,6 +926,8 @@ async function pump(){
 function sendMsg(){
   var v=$('inp').value.trim();
   if(!v&&!pendingImg)return;
+  var problem=providerSetupProblem();
+  if(problem){openSettingsHint(problem);return}
   speechCancel();
   var m={role:'user',content:v||(pendingImg?'Что на картинке?':'')};
   if(pendingImg)m.img=pendingImg;
