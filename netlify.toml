@@ -1,5 +1,6 @@
 [build]
   command = "npm run build"
+  # index.html is in the repository root; publish that folder.
   publish = "."
   functions = "netlify/functions"
 

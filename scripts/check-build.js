@@ -61,6 +61,29 @@ function checkRedirects() {
   });
 }
 
+function checkPublish() {
+  const tomlPath = path.join(root, 'netlify.toml');
+  if (!fs.existsSync(tomlPath)) { fail('missing netlify.toml'); return; }
+  const toml = fs.readFileSync(tomlPath, 'utf8');
+  const m = toml.match(/^\s*publish\s*=\s*"([^"]+)"/m);
+  if (!m) { fail('netlify.toml: no publish directory'); return; }
+  const publishDir = path.resolve(root, m[1]);
+  console.log('publish dir: ' + publishDir);
+  if (!fs.existsSync(path.join(publishDir, 'index.html'))) {
+    fail('publish dir has no index.html: ' + publishDir);
+  } else {
+    console.log('ok publish: index.html in ' + publishDir);
+  }
+  // _redirects and netlify/functions must stay inside the publish folder.
+  if (publishDir !== root) {
+    if (!fs.existsSync(path.join(publishDir, '_redirects'))) fail('_redirects is outside publish dir');
+    if (!fs.existsSync(path.join(publishDir, 'netlify', 'functions'))) fail('netlify/functions is outside publish dir');
+  } else {
+    console.log('ok publish: _redirects and netlify/functions are inside the root publish dir');
+  }
+}
+
+checkPublish();
 checkHtml('index.html');
 ['netlify/functions/giga.js', 'netlify/functions/zai.js', 'netlify/functions/custom.js'].forEach(checkJs);
 checkRedirects();
