@@ -109,6 +109,9 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .confirm{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:12px;padding:10px 12px;margin-top:10px}
 .confirm p{font-size:14px;margin-bottom:8px}
 .think{color:var(--dim);font-size:14px}
+.shimmer-text{display:inline-block}
+.shimmer-char{display:inline-block;opacity:.35;animation:shimmer 2s ease-in-out infinite}
+@keyframes shimmer{0%,100%{opacity:.35}50%{opacity:1}}
 .setgroup{margin-bottom:22px}
 .setgroup .lbl{color:var(--dim);font-size:14px;margin-bottom:8px}
 .seg{display:flex;gap:8px}
@@ -1127,7 +1130,7 @@ function scrollDown(){
   scrollRaf=requestAnimationFrame(function(){scrollRaf=0;var m=$('msgs');if(m)m.scrollTop=m.scrollHeight});
 }
 function newTypingStatus(){
-  var el=document.createElement('div');el.className='typing-status';el.textContent='Гертруда печатает... ⌨️';return el;
+  var el=document.createElement('div');el.className='typing-status';el.textContent='Думает...';return el;
 }
 // ответ показывается сразу, без посимвольной задержки
 function typewrite(el,text,status){
@@ -1294,7 +1297,11 @@ function notice(text){
   $('msgs').appendChild(d);$('main').scrollTop=$('main').scrollHeight;return d;
 }
 function thinkBubble(){
-  var w=document.createElement('div');w.className='bub g think';w.textContent='Гертруда печатает... ⌨️';
+  var w=document.createElement('div');w.className='bub g think';
+  var t=document.createElement('span');t.className='shimmer-text';
+  var label='Думает...';
+  for(var i=0;i<label.length;i++){var c=document.createElement('span');c.className='shimmer-char';c.textContent=label.charAt(i);c.style.animationDelay=(i*0.12)+'s';t.appendChild(c)}
+  w.appendChild(t);
   $('msgs').appendChild(w);$('main').scrollTop=$('main').scrollHeight;return w;
 }
 function rmBubble(el){if(el&&el.parentNode)el.parentNode.removeChild(el)}
