@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-fast-voice-v2">
+<meta name="gtr-version" content="2026-12-25-voice-fix-v3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1075,24 +1075,25 @@ var V_MALE=/\bmale\b|\bman\b|yuri|юрий|artem|pavel|dmitr|maxim|maksim|dmitry
 function voiceText(v){return ((v.name||'')+' '+(v.voiceURI||'')).toLowerCase()}
 function pickVoice(){
   loadVoices();
-  var ru=voices.filter(function(v){return /^ru([-_]|$)/i.test(v.lang||'')});
-  if(!ru.length){logSpeechErr('в браузере не найден русский голос; всего голосов: '+voices.length);return null}
-  var list=ru.filter(function(v){return !V_MALE.test(voiceText(v))});
-  if(!list.length)list=ru;
-  var female=list.filter(function(v){return V_FEMALE.test(voiceText(v))});
-  var pool=female.length?female:list;
+  var all=voices.slice();
+  // только русский голос: в названии (или языке) есть ru-RU или «русский»
+  var ru=all.filter(function(v){
+    var t=voiceText(v)+' '+(v.lang||'');
+    return /ru[-_]RU|русск/i.test(t);
+  });
+  if(!ru.length){console.error('No Russian voice found on this device');return null}
   function score(v){
     var t=voiceText(v),s=0;
     if(V_NATURAL.test(t))s+=20;
     if(/natural|expressive/i.test(t))s+=10;
     if(/warm|тёпл|тепл/i.test(t))s+=6;
     if(/female/i.test(t))s+=4;
-    if(v.localService===false)s+=1;
+    if(v.localService)s+=1;
     return s;
   }
-  pool.sort(function(a,b){return score(b)-score(a)});
-  var best=pool[0]||null;
-  try{if(best)console.log('[Гертруда] Голос озвучки: '+best.name+' ('+best.lang+')')}catch(_){}
+  ru.sort(function(a,b){return score(b)-score(a)});
+  var best=ru[0];
+  try{console.log('[Гертруда] Голос озвучки: '+best.name+' ('+best.lang+')')}catch(_){}
   return best;
 }
 var speechGen=0;
@@ -1153,20 +1154,46 @@ function speakReply(text){
   whenVoices(function(){
     if(gen!==speechGen)return;
     var v=pickVoice(),idx=0;
+    if(!v)return;
     function next(){
       if(gen!==speechGen||idx>=chunks.length)return;
+      var chunk=chunks[idx++];
+      var done=false,stallTimer=null,startTimer=null;
+      function advance(ms){
+        if(done)return;done=true;
+        clearTimeout(stallTimer);clearTimeout(startTimer);
+        if(gen!==speechGen)return;
+        setTimeout(next,ms);
+      }
       try{
-        var u=new SpeechSynthesisUtterance(chunks[idx++]);
+        var u=new SpeechSynthesisUtterance(chunk);
         u.lang=(v&&v.lang)||'ru-RU';u.rate=0.95;u.pitch=1.05;
         if(v)u.voice=v;
-        u.onerror=function(e){logSpeechErr('ошибка произнесения фразы',(e&&e.error)||e)};
-        u.onend=function(){
-          if(gen!==speechGen||idx>=chunks.length)return;
-          setTimeout(next,300+Math.round(Math.random()*300));
+        u.onstart=function(){
+          if(gen!==speechGen||done)return;
+          clearTimeout(startTimer);
+          // страховка от зависания очереди: если onend не придёт, идём к следующей фразе
+          stallTimer=setTimeout(function(){
+            if(done||gen!==speechGen)return;
+            try{synth.cancel()}catch(_){}
+            advance(200);
+          },3500+chunk.length*110);
         };
+        u.onend=function(){advance(300+Math.round(Math.random()*300))};
+        u.onerror=function(e){
+          var er=(e&&e.error)||e;
+          // canceled/interrupted — это наша же отмена, не ошибка
+          if(er!=='canceled'&&er!=='interrupted')logSpeechErr('ошибка произнесения фразы',er);
+          advance(300);
+        };
+        // если фраза не началась за 2.5 с — пишем в консоль причину тишины
+        startTimer=setTimeout(function(){
+          if(gen!==speechGen||done)return;
+          logSpeechErr('речь не началась: браузер заблокировал синтез или нет подходящего голоса ('+(v?v.name:'голос не выбран')+')');
+        },2500);
         if(synth.paused){try{synth.resume()}catch(_){}}
         synth.speak(u);
-      }catch(e){logSpeechErr('synth.speak упал',e)}
+      }catch(e){logSpeechErr('synth.speak упал',e);advance(300)}
     }
     // маленькая задержка после cancel(): Chrome иначе иногда глотает первую фразу
     setTimeout(next,60);
@@ -1174,6 +1201,14 @@ function speakReply(text){
 }
 function renderVoiceUI(){
   $('mic').hidden=!(SR&&S.voiceMode!==false);
+}
+// Chrome иногда ставит речь на паузу, когда вкладка теряет фокус
+if(synth){
+  try{
+    document.addEventListener('visibilitychange',function(){
+      if(!document.hidden&&synth.paused){try{synth.resume()}catch(_){}}
+    });
+  }catch(_){}
 }
 
 var rec=null,recOn=false,recText='',holding=false,voiceAutoEnded=false;
