@@ -142,10 +142,20 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div class="seg">
           <button id="prov-giga" type="button">ГигаЧат</button>
           <button id="prov-zai" type="button">Z.ai</button>
+          <button id="prov-custom" type="button">Другой API</button>
         </div>
       </div>
+      <div class="setgroup" id="custom-group" hidden>
+        <div class="lbl">Адрес API</div>
+        <input id="custom-url" placeholder="Например: https://api.deepseek.com или https://openrouter.ai/api/v1">
+        <div class="lbl" style="margin-top:10px">Название модели</div>
+        <input id="custom-model" placeholder="Например: deepseek-chat или openai/gpt-4o-mini">
+        <p class="dgr" style="margin-top:8px">Любой OpenAI-совместимый API: запрос пойдёт на (адрес)/chat/completions с ключом из поля выше.</p>
+        <button id="custom-save" class="btn" type="button">Сохранить адрес и модель</button>
+      </div>
+      </div>
       <div class="setgroup">
-        <div class="lbl">Ключ API (api-ключ ГигаЧата или Z.ai — под выбранный провайдер)</div>
+        <div class="lbl">Ключ API (api-ключ ГигаЧата, Z.ai или другого API — под выбранный провайдер)</div>
         <input id="key-in" type="password" placeholder="Вставь ключ…">
         <button id="key-save" class="btn" type="button">Сохранить ключ</button>
         <p class="dgr" id="key-state"></p>
@@ -176,8 +186,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 'use strict';
 var PASS='gertruda123';
 var SKEY='gtr_v2';
-function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:''},memory:[],lore:[],diary:[],chat:[],trackers:[]}}
-function load(){try{var s=localStorage.getItem(SKEY);s=s?Object.assign(blank(),JSON.parse(s)):blank();if(!s.keys)s.keys={giga:'',zai:''};if(s.apiKey&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;return s}catch(e){return blank()}}
+function blank(){return{name:'',provider:'giga',apiKey:'',keys:{giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],trackers:[]}}
+function load(){try{var s=localStorage.getItem(SKEY);s=s?Object.assign(blank(),JSON.parse(s)):blank();if(!s.keys)s.keys={giga:'',zai:'',custom:''};if(!s.keys.custom)s.keys.custom='';if(s.apiKey&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;return s}catch(e){return blank()}}
 function save(){localStorage.setItem(SKEY,JSON.stringify(S))}
 function keyFor(p){return (S.keys&&S.keys[p])||''}
 var S=load();
@@ -320,18 +330,28 @@ $('tr-add').addEventListener('click',function(){
 });
 
 // --- настройки ---
+function providerName(p){return p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':'другого API')}
 function renderSettings(){
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
+  $('prov-custom').classList.toggle('act',S.provider==='custom');
+  $('custom-group').hidden=(S.provider!=='custom');
+  $('custom-url').value=S.customUrl||'';
+  $('custom-model').value=S.customModel||'';
   $('key-in').value='';$('name-in').value=S.name;
-  var kn=S.provider==='giga'?'ГигаЧата':'Z.ai';
-  $('key-state').textContent=keyFor(S.provider)?('Ключ '+kn+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+kn+' пока не сохранён';
+  $('key-state').textContent=keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён';
 }
 $('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
+$('prov-custom').addEventListener('click',function(){S.provider='custom';save();renderSettings()});
+$('custom-save').addEventListener('click',function(){
+  S.customUrl=$('custom-url').value.replace(/^["'\s]+|["'\s]+$/g,'');
+  S.customModel=$('custom-model').value.replace(/^["'\s]+|["'\s]+$/g,'');
+  save();renderSettings();
+});
 $('key-save').addEventListener('click',function(){
   var v=$('key-in').value.replace(/^["'\s]+|["'\s]+$/g,'');if(!v)return;
-  if(!S.keys)S.keys={giga:'',zai:''};
+  if(!S.keys)S.keys={giga:'',zai:'',custom:''};
   S.keys[S.provider]=v;S.apiKey=v;save();renderSettings();
 });
 $('name-save').addEventListener('click',function(){
@@ -424,14 +444,22 @@ function sendMsg(){
   var msgs=[{role:'system',content:sysPrompt()}].concat(hist.map(function(m,i){return apiMsg(m,i===hist.length-1)}));
   var key=keyFor(S.provider);
   if(!key){
-    var kn=S.provider==='giga'?'ГигаЧата':'Z.ai';
-    S.chat.push({role:'assistant',content:'Нет ключа '+kn+'. Открой Настройки и вставь ключ — у каждого провайдера свой.'});
+    S.chat.push({role:'assistant',content:'Нет ключа '+providerName(S.provider)+'. Открой Настройки и вставь ключ — у каждого провайдера свой.'});
     S.busy=false;save();renderChat();return;
+  }
+  var body={provider:S.provider,messages:msgs};
+  if(S.provider==='custom'){
+    var baseUrl=(S.customUrl||'').trim(),model=(S.customModel||'').trim();
+    if(!baseUrl||!model){
+      S.chat.push({role:'assistant',content:'Не хватает настроек: укажи в Настройках и «Адрес API», и «Название модели» — тогда «Другой API» заработает.'});
+      S.busy=false;save();renderChat();return;
+    }
+    body.baseUrl=baseUrl;body.model=model;
   }
   fetch('/api/'+S.provider,{
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':S.provider},
-    body:JSON.stringify({provider:S.provider,messages:msgs})
+    body:JSON.stringify(body)
   }).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
   .then(function(r){
     var ans='Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';

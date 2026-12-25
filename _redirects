@@ -1,2 +1,3 @@
 /api/giga /.netlify/functions/giga 200
 /api/zai /.netlify/functions/zai 200
+/api/custom /.netlify/functions/custom 200
