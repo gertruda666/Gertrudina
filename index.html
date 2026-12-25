@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-groq-default-v8">
+<meta name="gtr-version" content="2026-12-25-groq-errors-v9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -89,6 +89,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .typing-status{font-size:12px;color:var(--dim);font-style:italic;margin:-4px 0 10px 44px}
 .bub.g.err{color:var(--err)}
 .bub .retry{margin-top:8px;background:var(--accent);color:var(--accent-ink);font-weight:600;padding:6px 12px;display:block}
+.bub .err-detail{margin-top:6px;font-size:11px;line-height:1.35;color:var(--dim);word-break:break-word;white-space:pre-wrap}
 #key-state.errhint{color:var(--err);font-weight:600}
 #backup-msg.errhint{color:var(--err)}
 .confirm{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:12px;padding:10px 12px;margin-top:10px}
@@ -382,6 +383,18 @@ function showPrivateWarn(){
 var S=load();
 if(!storageOK)showPrivateWarn();
 function keyFor(p){return (S.keys&&S.keys[p])||''}
+// ключ Groq берём из настроек: сначала keys.groq, потом любой сохранённый ключ, начинающийся на gsk_
+function groqKey(){
+  var k=String(keyFor('groq')||'').trim();
+  if(/^gsk_/.test(k))return k;
+  var a=String(S.apiKey||'').trim();
+  if(/^gsk_/.test(a))return a;
+  var ks=S.keys||{};
+  for(var n in ks){
+    if(ks[n]&&/^gsk_/.test(String(ks[n]).trim()))return String(ks[n]).trim();
+  }
+  return k;
+}
 
 // --- вход ---
 function tryLogin(){
@@ -922,11 +935,15 @@ function logFail(res,prov){
   }
   console.error('[Гертруда] запрос не прошёл за '+MAX_ATTEMPTS+' попытки (провайдер '+prov+'). status='+status+(up?' upstream='+up:'')+' text='+txt);
 }
-function failBubble(text,onRetry){
+function failBubble(text,onRetry,detail){
   var row=document.createElement('div');row.className='grow';
   var g=document.createElement('div');g.className='bub g err';
   var sp=document.createElement('span');sp.textContent=text;
   g.appendChild(sp);
+  if(detail){
+    var d=document.createElement('div');d.className='err-detail';d.textContent=detail;
+    g.appendChild(d);
+  }
   if(onRetry){
     var b=document.createElement('button');b.type='button';b.className='retry';b.textContent='Повторить';
     b.addEventListener('click',function(){rmBubble(row);onRetry()});
@@ -934,6 +951,24 @@ function failBubble(text,onRetry){
   }
   row.appendChild(avaNode());row.appendChild(g);$('msgs').appendChild(row);chatBottom();
   return row;
+}
+// реальная причина ошибки: HTTP-статус и текст ответа сервера как есть
+function failDetail(res){
+  if(!res||res.net){
+    var e=res&&res.err,nm=e&&e.name?String(e.name):'';
+    if(nm==='AbortError'||/abort/i.test(nm))return 'таймаут 3 с: ответ не пришёл (CORS, сеть или сервер молчит)';
+    return 'CORS/сеть: '+(e&&e.message?e.message:String(e||'нет соединения'));
+  }
+  var j=res.j||{};
+  var st=res.r?res.r.status:0;
+  var up=upstreamStatus(res)||Number(j.api_status||j.zai_status||j.upstream_status||0)||0;
+  var head='HTTP '+(up||st)+(up&&st&&up!==st?(' (прокси: '+st+')'):'');
+  var txt='';
+  if(j.detail)txt=String(j.detail);
+  else if(j.raw)txt=String(j.raw);
+  else if(j.error)txt=(typeof j.error==='string'?j.error:(j.error.message||JSON.stringify(j.error)));
+  else if(res.text)txt=String(res.text).slice(0,500);
+  return txt?(head+' · '+txt):head;
 }
 function openSettingsHint(text){
   showTab('tab-set');
@@ -989,22 +1024,23 @@ async function processOne(m){
       else providers.push(alt);
     }
     var prov=providers[0];
-    var key=keyFor(prov);
+    var key=prov==='groq'?groqKey():keyFor(prov);
     if(!key){
       rmBubble(w);w=null;
+      var noKey=prov==='groq'?'Нет ключа Groq в Настройках: вставь ключ, который начинается на gsk_, и нажми «Сохранить ключ».':'Нет ключа '+providerName(prov)+' в Настройках.';
       console.error('[Гертруда] нет ключа API для провайдера '+prov);
-      failBubble('Не ответила, попробуй ещё раз',retry);
+      failBubble('Не ответила, попробуй ещё раз',retry,'HTTP — · '+noKey);
       return;
     }
     var res=await requestWithRetries(prov,key,buildBody);
     if(isOk(res)&&answerText(res)){rmBubble(w);w=null;addAssistant(extractAnswer(res),true);return}
     rmBubble(w);w=null;
     logFail(res,prov);
-    failBubble('Не ответила, попробуй ещё раз',retry);
+    failBubble('Не ответила, попробуй ещё раз',retry,failDetail(res));
   }catch(e){
     if(w)rmBubble(w);
     console.error('[Гертруда] ошибка отправки: '+(e&&e.name?'('+e.name+') ':'')+(e&&e.message?e.message:String(e)),e);
-    failBubble('Не ответила, попробуй ещё раз',retry);
+    failBubble('Не ответила, попробуй ещё раз',retry,'Ошибка клиента: '+String(e&&e.message||e));
   }
 }
 async function pump(){

@@ -168,12 +168,18 @@ function squashImages(messages) {
   });
 }
 async function callGroq(key, data) {
-  const model = String(data.model || GROQ_MODEL).trim() || GROQ_MODEL;
-  const r = await fetch(GROQ_URL, {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: false }),
-  });
+  // Единственная модель для Groq — llama-3.1-8b-instant.
+  const model = GROQ_MODEL;
+  let r;
+  try {
+    r = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: false }),
+    });
+  } catch (e) {
+    return json(502, { error: 'Сервер не смог связаться с Groq.', detail: String(e && e.message || e), raw: String(e && e.message || e) });
+  }
   const out = await r.text();
   if (r.ok) {
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
@@ -183,7 +189,7 @@ async function callGroq(key, data) {
   if (r.status === 401 || r.status === 403) msg = 'Groq отклонил ключ API. Проверь ключ в Настройках.';
   else if (r.status === 429) msg = 'Groq: слишком много запросов, лимит бесплатного тарифа. Подожди немного.';
   else if (detail) msg = 'Ошибка Groq: ' + detail;
-  return json(502, { error: msg, api_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
+  return json(502, { error: msg, api_status: r.status, detail, raw: String(out || '').slice(0, 500) }, { 'x-upstream-status': String(r.status) });
 }
 
 // ---------- Z.ai ----------
@@ -264,7 +270,8 @@ async function handleApi(request, url) {
     if (provider === 'zai') return await callZai(key, data);
     return await callCustom(key, data);
   } catch (e) {
-    return json(502, { error: 'Сервер не смог связаться с провайдером: ' + String(e && e.message || e) });
+    const m = String(e && e.message || e);
+    return json(502, { error: 'Сервер не смог связаться с провайдером: ' + m, detail: m, raw: m });
   }
 }
 
