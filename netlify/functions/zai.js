@@ -33,7 +33,7 @@ exports.handler = async (event) => {
         'Authorization': 'Bearer ' + key,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model, messages: data.messages, temperature: 0.8, max_tokens: 2048, stream: false }),
+      body: JSON.stringify({ model, messages: data.messages, temperature: 0.35, max_tokens: 2048, stream: false }),
     });
 
     let r = await callZai();

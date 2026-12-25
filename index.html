@@ -8,7 +8,10 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-time-v1">
+<meta name="gtr-version" content="2026-12-25-alive-v1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#FFF0F5;
@@ -29,7 +32,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font:16px/1.5 "PT Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 "Inter","Roboto","PT Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer;border:none;border-radius:12px;color:var(--text)}
 input,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;width:100%;-webkit-appearance:none;appearance:none}
 input:focus,textarea:focus{outline:2px solid var(--accent-strong);outline-offset:1px}
@@ -78,9 +81,12 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .bub img.att{max-width:100%;border-radius:10px;margin:4px 0;display:block}
 #send{background:var(--accent);color:var(--accent-ink);font-weight:700;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px;padding:0}
 #msgs{padding-bottom:4px}
-.bub{max-width:82%;padding:10px 14px;border-radius:16px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
-.bub.me{background:var(--accent2);color:var(--accent-ink);margin-left:auto;border-bottom-right-radius:4px}
-.bub.g{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bub{position:relative;max-width:82%;padding:10px 15px;border-radius:24px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
+.bub.me{background:#D9ECFF;color:#22303F;border-radius:24px;border-bottom-right-radius:6px;margin-left:auto}
+.bub.me::after{content:"";position:absolute;right:-7px;bottom:0;width:0;height:0;border-left:8px solid #D9ECFF;border-top:11px solid transparent}
+.bub.g{background:#FFF8E1;color:#3B2E1F;border:1px solid #F1E3BD;border-radius:24px;border-bottom-left-radius:6px}
+.bub.g::after{content:"";position:absolute;left:-7px;bottom:0;width:0;height:0;border-right:8px solid #FFF8E1;border-top:11px solid transparent}
+.typing-status{font-size:12px;color:var(--dim);font-style:italic;margin:-4px 0 10px 44px}
 .bub.g.err{color:var(--err)}
 .bub .retry{margin-top:8px;background:var(--accent);color:var(--accent-ink);font-weight:600;padding:6px 12px;display:block}
 #key-state.errhint{color:var(--err);font-weight:600}
@@ -711,13 +717,50 @@ function avaNode(){
 function timeNode(t){
   var el=document.createElement('span');el.className='bub-time';el.textContent=t;return el;
 }
+var GREETING='О, явился! Ну давай, рассказывай, что там приключилось, или просто поболтаем про Сидора. Я тут, уши грею.';
+var TYPE_DELAY=40,TYPE_PAUSE=1200,TYPE_LONG=160;
+function newTypingStatus(){
+  var el=document.createElement('div');el.className='typing-status';el.textContent='Гертруда печатает... ⌨️';return el;
+}
+// посимвольный вывод ответа; для длинного текста — одна пауза посередине
+function typewrite(el,text,status){
+  var full=String(text||'');
+  var shown=full.replace(/<img\b[^>]*>/gi,'').replace(/\s+/g,' ').trim();
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function finish(){
+    if(status&&status.parentNode)status.parentNode.removeChild(status);
+    el.textContent='';renderAssistant(el,full);chatBottom();
+  }
+  if(reduce||!shown){finish();return}
+  el.textContent='';
+  var i=0,n=shown.length,pauseAt=n>TYPE_LONG?shown.lastIndexOf(' ',Math.floor(n/2)):-1;
+  if(pauseAt<40)pauseAt=-1;
+  var paused=false;
+  function step(){
+    if(!el.isConnected)return;
+    if(i>=n){finish();return}
+    i++;el.textContent=shown.slice(0,i);chatBottom();
+    if(pauseAt>0&&!paused&&i>=pauseAt){paused=true;setTimeout(step,TYPE_PAUSE);return}
+    setTimeout(step,TYPE_DELAY);
+  }
+  step();
+}
+function animateLastAssistant(text){
+  var bs=$('msgs').querySelectorAll('.grow .bub.g');
+  if(!bs.length)return;
+  var g=bs[bs.length-1],row=g.parentNode;
+  var st=newTypingStatus();
+  if(row&&row.parentNode)row.parentNode.insertBefore(st,row.nextSibling);
+  typewrite(g,text,st);
+}
 function renderChat(){
   var box=$('msgs');box.innerHTML='';
   if(!S.chat.length){
     var row0=document.createElement('div');row0.className='grow';
     var d0=document.createElement('div');d0.className='bub g';
-    d0.textContent='Привет'+(S.name?', '+S.name:'')+'. Я Гертруда. Что у тебя происходит?';
     row0.appendChild(avaNode());row0.appendChild(d0);box.appendChild(row0);
+    var st0=newTypingStatus();box.appendChild(st0);
+    typewrite(d0,GREETING,st0);
   }
   var prevDate='';
   S.chat.forEach(function(m){
@@ -797,7 +840,7 @@ function notice(text){
   $('msgs').appendChild(d);$('main').scrollTop=$('main').scrollHeight;return d;
 }
 function thinkBubble(){
-  var w=document.createElement('div');w.className='bub g think';w.textContent='Гертруда печатает…';
+  var w=document.createElement('div');w.className='bub g think';w.textContent='Гертруда печатает... ⌨️';
   $('msgs').appendChild(w);$('main').scrollTop=$('main').scrollHeight;return w;
 }
 function rmBubble(el){if(el&&el.parentNode)el.parentNode.removeChild(el)}
@@ -899,6 +942,7 @@ function addAssistant(text,spoken){
   fillStamp(msg);
   if(spoken)msg.spoken=true;
   S.chat.push(msg);save();renderChat();
+  animateLastAssistant(text);
   if(spoken&&S.voiceMode)speakReply(text);
 }
 async function processOne(m){
@@ -1014,12 +1058,28 @@ function pickVoice(){
   loadVoices();
   var ru=voices.filter(function(v){return /^ru([-_]|$)/i.test(v.lang||'')});
   if(!ru.length)return null;
+  var warm=/milena|alena|alyona|svetlana|katya|irina|olga|yulia|julia|natal|elena|tatyana|kseniya|sofiya|dariya|vera|мария|милена|алёна|светлана|ирина|ольга|яндекс|yandex|жен|female|woman|google/i;
+  var bad=/robot|робот|synth|male|man\b|yuri|юрий|artem|pavel|dmitr|maxim|maksim|dmitry|andrey|sergey/i;
+  function ok(v){return !bad.test(v.name||'')}
   var i;
-  for(i=0;i<ru.length;i++){if(/milena|svetlana|irina|alena|katya|olga|жен|female|woman|google/i.test(ru[i].name||''))return ru[i]}
-  for(i=0;i<ru.length;i++){if(!/yuri|юрий|male|man/i.test(ru[i].name||''))return ru[i]}
+  for(i=0;i<ru.length;i++){if(ok(ru[i])&&warm.test(ru[i].name||''))return ru[i]}
+  for(i=0;i<ru.length;i++){if(ok(ru[i]))return ru[i]}
   return ru[0];
 }
-function speechCancel(){if(synth){try{synth.cancel()}catch(e){}}}
+var speechGen=0;
+function speechCancel(){speechGen++;if(synth){try{synth.cancel()}catch(e){}}}
+// режем текст на смысловые фразы, чтобы между ними делать паузы
+function speechChunks(t){
+  var parts=t.match(/[^.!?…,;:]+[.!?…,;:]*/g)||[t];
+  var out=[],cur='';
+  parts.forEach(function(p){
+    p=p.trim();if(!p)return;
+    if(cur&&(cur.length+p.length)>140){out.push(cur);cur=p}
+    else cur=cur?(cur+' '+p):p;
+  });
+  if(cur)out.push(cur);
+  return out;
+}
 function unlockSpeech(){
   if(!synth||speechUnlocked)return;
   speechUnlocked=true;
@@ -1036,16 +1096,35 @@ function cleanForSpeech(t){
   t=t.replace(/[*_#`>~]+/g,' ');
   return t.replace(/\s+/g,' ').trim();
 }
+var speakCount=0;
 function speakReply(text){
   if(!S.voiceMode||!synth)return;
   var t=cleanForSpeech(text);
   if(!t)return;
+  t=t.slice(0,3000);
+  // иногда начинаем с короткого междометия, чтобы звучало живее
+  speakCount++;
+  if(speakCount%3===0&&!/^(слушай|хм|ну|ой|ох|эх|ага|да)\b/i.test(t)){
+    t=(speakCount%2?'Слушай, ':'Хм, ')+t;
+  }
+  var chunks=speechChunks(t);
+  if(!chunks.length)return;
+  var v=pickVoice();
+  speechCancel();
+  var gen=speechGen,idx=0;
   try{
-    synth.cancel();
-    var u=new SpeechSynthesisUtterance(t.slice(0,3000));
-    u.lang='ru-RU';u.rate=0.95;u.pitch=1.02;
-    var v=pickVoice();if(v)u.voice=v;
-    synth.speak(u);
+    function next(){
+      if(gen!==speechGen||idx>=chunks.length)return;
+      var u=new SpeechSynthesisUtterance(chunks[idx++]);
+      u.lang='ru-RU';u.rate=0.95;u.pitch=1.05;
+      if(v)u.voice=v;
+      u.onend=function(){
+        if(gen!==speechGen||idx>=chunks.length)return;
+        setTimeout(next,500+Math.round(Math.random()*500));
+      };
+      synth.speak(u);
+    }
+    next();
   }catch(e){}
 }
 function renderVoiceUI(){
