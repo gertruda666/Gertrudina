@@ -7,7 +7,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type, x-api-key',
 };
 
-const GIGA_BASE = 'https://gigachat.devices.sberbank.ru/api/v1';
+const GIGA_BASE = 'https://api.giga.chat/v1';
 
 function res(status, body) {
   return { statusCode: status, headers: CORS, body: JSON.stringify(body) };

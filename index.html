@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-memory-transfer">
+<meta name="gtr-version" content="2026-12-25-api-worker">
 <style>
 :root{
   --bg:#FFF0F5;
@@ -790,7 +790,7 @@ function apiFetch(body,key,provider){
   }
   var opts={method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store'};
   if(ctl)opts.signal=ctl.signal;
-  return fetch('/api/'+provider,opts).then(function(r){
+  return fetch('/api/chat',opts).then(function(r){
     if(tid)clearTimeout(tid);
     return r.json().then(function(j){return{r:r,j:j}}).catch(function(){return{r:r,j:null}});
   }).catch(function(e){
@@ -814,16 +814,16 @@ function isRetryable(res){
   return false;
 }
 function errorText(res){
-  if(!res||res.net){return 'Сеть не отвечает. Проверь интернет и попробуй ещё раз.'}
+  if(!res||res.net)return 'Не ответила, попробуй ещё раз';
   var j=res.j;
-  if(j&&j.error)return 'Ошибка: '+(typeof j.error==='string'?j.error:(j.error.message||'сервер ответил ошибкой'));
-  return 'Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';
+  if(j&&j.error)return (typeof j.error==='string'?j.error:(j.error.message||'Не ответила, попробуй ещё раз'));
+  return 'Не ответила, попробуй ещё раз';
 }
 function extractAnswer(res){
   var j=res&&res.j;
   if(j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)return String(j.choices[0].message.content);
-  if(j&&j.error)return 'Ошибка: '+(typeof j.error==='string'?j.error:(j.error.message||'сервер ответил ошибкой'));
-  return 'Не вышло достучаться до сервера. Проверь ключ в Настройках и попробуй ещё раз.';
+  if(j&&j.error)return (typeof j.error==='string'?j.error:(j.error.message||'Не ответила, попробуй ещё раз'));
+  return 'Не ответила, попробуй ещё раз';
 }
 // Повторы тихие: без сообщений в чате. Задержки минимальные.
 var RETRY_DELAYS=[800,1600,3000];
@@ -859,9 +859,17 @@ function openSettingsHint(text){
   if(ks){ks.textContent=text;ks.classList.add('errhint')}
   try{$('key-in').focus()}catch(e){}
 }
+function ensureAnyProvider(){
+  if(keyFor(S.provider))return true;
+  var order=['giga','zai','custom'];
+  for(var i=0;i<order.length;i++){
+    if(keyFor(order[i])){S.provider=order[i];save();renderSettings();return true}
+  }
+  return false;
+}
 function providerSetupProblem(){
+  if(!ensureAnyProvider())return 'Сначала вставь ключ '+providerName(S.provider)+' в поле выше и нажми «Сохранить ключ» — тогда сообщение отправится.';
   var p=S.provider;
-  if(!keyFor(p))return 'Сначала вставь ключ '+providerName(p)+' в поле выше и нажми «Сохранить ключ» — тогда сообщение отправится.';
   if(p==='custom'&&(!(S.customUrl||'').trim()||!(S.customModel||'').trim()))return 'Заполни «Адрес API» и «Название модели» и нажми «Сохранить адрес и модель» — тогда «Другой API» заработает.';
   return '';
 }
@@ -888,10 +896,14 @@ async function processOne(m){
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       return b;
     };
-    // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем запасной (Z.ai), если ключ есть.
+    // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
+    // На freebuff.site сначала пробуем Z.ai: работник сайта не может пройти TLS-проверку ГигаЧата.
     var providers=[provider];
-    if(provider==='giga'&&keyFor('zai'))providers.push('zai');
-    else if(provider==='zai'&&keyFor('giga'))providers.push('giga');
+    var alt=provider==='giga'?'zai':(provider==='zai'?'giga':null);
+    if(alt&&keyFor(alt)){
+      if(provider==='giga'&&location.hostname.indexOf('freebuff.site')>=0)providers=[alt,provider];
+      else providers.push(alt);
+    }
     var lastRes=null;
     for(var i=0;i<providers.length;i++){
       var prov=providers[i];

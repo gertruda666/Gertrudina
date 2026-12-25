@@ -85,7 +85,7 @@ function checkPublish() {
 
 checkPublish();
 checkHtml('index.html');
-['netlify/functions/giga.js', 'netlify/functions/zai.js', 'netlify/functions/custom.js'].forEach(checkJs);
+['netlify/functions/giga.js', 'netlify/functions/zai.js', 'netlify/functions/custom.js', 'netlify/functions/chat.js'].forEach(checkJs);
 checkRedirects();
 ['_headers', 'netlify.toml', 'package.json'].forEach(f => {
   if (!fs.existsSync(path.join(root, f))) fail('missing ' + f);
