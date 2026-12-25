@@ -542,7 +542,7 @@ function is429(res){
   if(res.j&&(res.j.api_status===429||res.j.zai_status===429))return true;
   return false;
 }
-var R429_DELAYS=[0,30000,60000];
+var RETRY_DELAYS=[60000,120000,180000];
 
 async function sendMsg(){
   if(S.busy||cdRemain()>0)return;
@@ -573,18 +573,15 @@ async function sendMsg(){
     body.baseUrl=baseUrl;body.model=model;
   }
 
-  var res=null,wasLimited=false;
+  var res=null;
   try{
-    for(var attempt=0;attempt<R429_DELAYS.length;attempt++){
-      if(R429_DELAYS[attempt]>0){
-        rmBubble(w);
-        notice('Сервер просит паузу, повторяю через минуту…');
-        await wait(R429_DELAYS[attempt]);
-        w=thinkBubble();
-      }
+    res=await apiFetch(body,key);
+    for(var i=0;is429(res)&&i<RETRY_DELAYS.length;i++){
+      rmBubble(w);
+      notice('Сервер временно ограничил запросы. Повторю через '+(RETRY_DELAYS[i]/1000)+' секунд (попытка '+(i+1)+' из '+RETRY_DELAYS.length+')…');
+      await wait(RETRY_DELAYS[i]);
+      w=thinkBubble();
       res=await apiFetch(body,key);
-      if(!is429(res))break;
-      wasLimited=true;
     }
   }catch(e){
     rmBubble(w);
@@ -593,8 +590,8 @@ async function sendMsg(){
   }
   rmBubble(w);
 
-  if(wasLimited&&is429(res)){
-    S.chat.push({role:'assistant',content:'Сервер перегружен, попробуй написать через пару минут'});
+  if(is429(res)){
+    S.chat.push({role:'assistant',content:'Сервер перегружен и не принял запрос даже после '+RETRY_DELAYS.length+' повторов. Подожди пару минут и попробуй ещё раз.'});
     S.busy=false;save();renderChat();updateSendBtn();return;
   }
 
