@@ -16,13 +16,14 @@ exports.handler = async (event) => {
     if (!key) return res(400, { error: 'Нет ключа Z.ai. Вставь его в Настройках.' });
     if (!data.messages || !data.messages.length) return res(400, { error: 'Пустые сообщения' });
 
+    const withImages = data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
     const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': 'Bearer ' + key,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model: data.model || 'glm-4.5-flash', messages: data.messages, temperature: 0.8 }),
+      body: JSON.stringify({ model: data.model || (withImages ? 'glm-4.5v' : 'glm-4.5-flash'), messages: data.messages, temperature: 0.8 }),
     });
     const out = await r.text();
     return { statusCode: r.ok ? 200 : 502, headers: CORS, body: out };
