@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v94">
+<meta name="gtr-version" content="2026-12-26-prompt-v95">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -2875,7 +2875,10 @@ async function sendMsg(){
     }catch(e){ocrText='';try{alert('OCR ошибка: '+(e&&e.message?e.message:e))}catch(_){}}
   }
   var content=v;
-  if(pendingImg&&ocrText)content=(content?content+'\n':'')+'[Текст со скрина: '+ocrText+']';
+  if(pendingImg){
+    if(ocrText)content=(content?content+'\n':'')+'[Текст со скрина: '+ocrText+']';
+    else content=(content?content+'\n':'')+'[На скрине текст не разобрался]';
+  }
   var m={role:'user',content:content||(pendingImg?'Что на картинке?':'')};
   fillStamp(m);
   if(pendingImg)m.img=pendingImg;
@@ -2911,11 +2914,11 @@ $('file').addEventListener('change',function(){
   rd.onload=function(){
     var im=new Image();
     im.onload=function(){
-      var max=1024,w=im.width,h=im.height;
+      var max=2048,w=im.width,h=im.height;
       if(w>max||h>max){var k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
       var cv=document.createElement('canvas');cv.width=w;cv.height=h;
       cv.getContext('2d').drawImage(im,0,0,w,h);
-      pendingImg=cv.toDataURL('image/jpeg',0.85);
+      pendingImg=cv.toDataURL('image/jpeg',0.95);
       $('imgprev-img').src=pendingImg;$('imgprev').hidden=false;
     };
     im.onerror=function(){pendingImg=null;$('imgprev').hidden=true};
