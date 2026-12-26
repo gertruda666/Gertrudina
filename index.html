@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v69">
+<meta name="gtr-version" content="2026-12-26-prompt-v70">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -2204,9 +2204,11 @@ function contextPrompt(lastUser){
     var timeStr=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:tz});
     parts.push('Сегодня: '+dateStr+'. Время: '+timeStr+' ('+tz+').');
   }catch(e){}
-  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+S.memory.slice(0,8).map(function(m){return '- '+m}).join('\n'));
+  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не вставляй людей из памяти в ответ, если она их не упомянула в этой реплике; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+S.memory.slice(0,8).map(function(m){return '- '+m}).join('\n'));
   try{
-    var relLore=relevantLore(lu);
+    // Лор достаём только если она сама просит/спрашивает — иначе модель тащит его невпопад.
+    var wantsLore=/расскаж|вспомни|помнишь|напомни|что знаеш|что помниш|лор|справк|из памят|\?/i.test(String(lu||''));
+    var relLore=wantsLore?relevantLore(lu):[];
     if(relLore.length)parts.push('Лор (справка из прошлых текстов) — ТОЛЬКО по теме её последнего сообщения:\n'+relLore.map(function(m){return '- '+String(m).slice(0,1200)}).join('\n')+'\nПравила: лор — не тема для разговора и не повод для подколов. Не вставляй его в ответ, если она сама не спросила про это. Не используй лор, чтобы спорить, доказывать, что она неправа, или подкалывать («у тебя там короеды…»). Факт из лора относится только к тому человеку/месту, о котором он записан: если она говорит «это у Янки» — не приписывай это ей. Если её слова сейчас расходятся с лором — верь её словам сейчас, лор не упоминай.');
   }catch(e){}
   try{
