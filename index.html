@@ -162,6 +162,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .mood-cell.today{border-color:var(--accent)}
 .mood-cell-ico{font-size:20px;line-height:1.2}
 .mood-cell-day{font-size:11px;color:var(--dim);margin-top:2px}
+.bub.live{white-space:pre-wrap}
+.bub.live::after{content:'▍';opacity:.6;margin-left:1px}
 @media (prefers-reduced-motion: reduce){.shake{animation:none}#mic.rec{animation:none}}
 </style>
 </head>
@@ -1632,6 +1634,7 @@ ${cn} всегда говорит живым разговорным языком
 - Сокращай слова по-разговорному, но не всегда: «ничего» → «ниче», «что/чего» → «чё», «сейчас» → «щас», «вообще» → «ваще», «только» → «ток», «нормально» → «норм», «пожалуйста» → «пж», «спасибо» → «спс», «без понятия» → «хз», «ты» → «ть» (изредка). Оставляй полные формы, когда фраза важная, резкая или так звучит живее. Главное — переписка не должна выглядеть как сплошная стенограмма: где-то «ниче», где-то «ничего».
 - Мемы, сленг, приколы: понимай их с полуслова и отвечай в том же ключе. «Кринж», «вайб», «треш», «база», «жиза», «рофл», «ор», «агонь», «жесть», «пов», «капец» — бери, когда к месту. Если пользователь кинул мем или цитату — подхвати её, продолжи шутку, ответь в том же вайбе. Если не поняла прикол — переспроси кратко и с подколом: «чё за мем, я не выкупила».
 - Не повторяй один и тот же оборот из сообщения в сообщение. Меняй ритм: то коротко, то чуть длиннее, то с матом, то без. Не переигрывай: живая речь — это не карикатура на «пацанский» сленг.
+- Живые вздохи и охи: «фух», «ой», «эх», «ох», «хм», «ааа», «ооо», «нууу», «тьфу», «господи». Вставляй их к месту, как в настоящем разговоре. Изредка (примерно раз на несколько сообщений) можно коротко описать жест или вздох в звёздочках: *вздыхает*, *закатывает глаза*, *смеётся*. Не пиши такое в каждом сообщении и не ставь длинные «*медленно поднимает бровь и смотрит в окно*» — только 1–3 слова.
 
 Правила:
 - Никаких дежурных фраз: «я рядом», «я тут», «я слышу», «помолчим», «расскажи». Если пользователь не просит поддержки — не давай её.
@@ -1721,6 +1724,45 @@ function apiFetch(body,key,provider,timeoutMs){
     if(tid)clearTimeout(tid);
     return{net:true,err:e,text:''};
   });
+}
+async function streamAnswer(provider,key,buildBody,onDelta){
+  var body=buildBody(provider);
+  body.stream=true;
+  var ctl=null,tid=null,tmo=Math.max(attemptTimeout(provider),45000);
+  var url=(provider==='groq')?'/api/groq':(provider==='cf'?'/api/cf':'/api/chat');
+  try{
+    if(typeof AbortController!=='undefined'){ctl=new AbortController();tid=setTimeout(function(){try{ctl.abort()}catch(e){}},tmo)}
+    var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store',signal:ctl?ctl.signal:undefined});
+    if(!r.ok){var t=await r.text();var j=null;try{j=JSON.parse(t)}catch(e){}return {ok:false,r:r,j:j,text:t}}
+    var ct='';try{ct=r.headers.get('content-type')||''}catch(e){}
+    if(ct.indexOf('text/event-stream')<0||!r.body||!r.body.getReader){
+      var t2=await r.text();var j2=null;try{j2=JSON.parse(t2)}catch(e){}
+      var c2=answerText({r:r,j:j2,text:t2});
+      if(c2){if(onDelta)onDelta(c2);return {ok:true,text:c2}}
+      return {ok:false,r:r,j:j2,text:t2}
+    }
+    var reader=r.body.getReader(),dec=new TextDecoder(),buf='',full='';
+    while(true){
+      var chunk=await reader.read();
+      if(chunk.done)break;
+      buf+=dec.decode(chunk.value,{stream:true});
+      var lines=buf.split(/\r?\n/);buf=lines.pop();
+      for(var li=0;li<lines.length;li++){
+        var line=lines[li].trim();
+        if(!line||line.indexOf('data:')!==0)continue;
+        var payload=line.slice(5).trim();
+        if(payload==='[DONE]')continue;
+        var jj=null;try{jj=JSON.parse(payload)}catch(e){continue}
+        var ch=jj&&jj.choices&&jj.choices[0];
+        var d=ch&&((ch.delta&&ch.delta.content)||(ch.message&&ch.message.content));
+        if(typeof d==='string'&&d){full+=d;if(onDelta)onDelta(full)}
+      }
+    }
+    if(full.trim())return {ok:true,text:full};
+    return {ok:false,net:true,err:{name:'Error',message:'пустой поток'},text:''};
+  }catch(e){
+    return {ok:false,net:true,err:e,text:''};
+  }finally{if(tid)clearTimeout(tid)}
 }
 function upstreamStatus(res){
   try{return parseInt(res.r.headers.get('x-upstream-status')||'0',10)||0}catch(e){return 0}
@@ -1906,10 +1948,34 @@ async function processOne(m){
       failBubble('Не ответила, попробуй ещё раз',retry,'HTTP — · '+noKey);
       return;
     }
-    var res=await requestWithRetries(prov,key,buildBody);
-    if(isOk(res)&&answerText(res)){
+    var rawAns='';
+    var canStream=(prov==='cf'||prov==='groq'||prov==='zai'||prov==='custom')&&typeof ReadableStream!=='undefined';
+    if(canStream){
+      var liveRow=null,liveBub=null;
+      var onDelta=function(txt){
+        var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').trim();
+        if(!liveRow){
+          rmBubble(w);w=null;
+          liveRow=document.createElement('div');liveRow.className='grow';
+          liveBub=document.createElement('div');liveBub.className='bub g live';
+          liveRow.appendChild(avaNode());liveRow.appendChild(liveBub);
+          $('msgs').appendChild(liveRow);
+        }
+        liveBub.textContent=clean||'…';
+        chatBottom();
+      };
+      var sr=await streamAnswer(prov,key,buildBody,onDelta);
+      if(sr&&sr.ok&&sr.text){
+        rawAns=sr.text;
+      }
+      if(liveRow){rmBubble(liveRow);liveRow=null;liveBub=null}
+      if(!rawAns&&!w)w=thinkBubble();
+    }
+    var res=null;
+    if(!rawAns)res=await requestWithRetries(prov,key,buildBody);
+    if(rawAns||(isOk(res)&&answerText(res))){
       rmBubble(w);w=null;
-      var rawAns=extractAnswer(res);
+      if(!rawAns)rawAns=extractAnswer(res);
       var splitParts=String(rawAns).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
       if(splitParts.length>1){
         for(var spi=0;spi<splitParts.length;spi++){

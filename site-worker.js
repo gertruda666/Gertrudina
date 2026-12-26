@@ -204,11 +204,15 @@ async function callGroq(key, data) {
 async function callZai(key, data) {
   const withImages = hasImages(data.messages);
   const model = data.model || (withImages ? 'glm-4.6v-flash' : 'glm-4.7-flash');
+  const wantsStream = !!data.stream;
   const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: false, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
   });
+  if (r.ok && wantsStream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
+  }
   const out = await r.text();
   if (r.ok) {
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
@@ -236,7 +240,7 @@ async function callCf(key, data) {
     messages: squashImages(data.messages),
     temperature: (data.temperature != null ? data.temperature : 1.0),
     max_tokens: (data.max_tokens != null ? data.max_tokens : 250),
-    stream: false,
+    stream: !!data.stream,
   };
   if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
   if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
@@ -252,6 +256,9 @@ async function callCf(key, data) {
     });
   } catch (e) {
     return json(502, { error: 'Сервер не смог связаться с Cloudflare.', detail: String(e && e.message || e) });
+  }
+  if (r.ok && body.stream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
   }
   let out = await r.text();
   if (r.ok) {
@@ -303,11 +310,15 @@ async function callCustom(key, data) {
   if (!baseUrl) return json(400, { error: 'Не указан адрес API. Заполни поле «Адрес API» в Настройках.' });
   if (!/^https?:\/\//i.test(baseUrl)) return json(400, { error: 'Адрес API должен начинаться с https://.' });
   if (!model) return json(400, { error: 'Не указано название модели в Настройках.' });
+  const wantsStream = !!data.stream;
   const r = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
   });
+  if (r.ok && wantsStream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
+  }
   const out = await r.text();
   if (r.ok) {
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
