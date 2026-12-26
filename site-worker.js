@@ -221,6 +221,48 @@ async function callZai(key, data) {
   return json(502, { error: msg, zai_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
 }
 
+// ---------- Cloudflare Workers AI (OpenAI-compatible, free tier) ----------
+const CF_MODEL = '@cf/openai/gpt-oss-120b';
+function cfAccount(raw) {
+  return String(raw || '').trim().replace(/^["']+|["']+$/g, '');
+}
+async function callCf(key, data) {
+  const acc = cfAccount(data.accountId);
+  if (!acc) return json(400, { error: 'Не указан Cloudflare Account ID. Заполни его в Настройках.' });
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(acc)) return json(400, { error: 'Cloudflare Account ID выглядит неверно. Это 32 символа из панели Cloudflare.' });
+  const model = String(data.model || CF_MODEL).trim() || CF_MODEL;
+  const body = {
+    model,
+    messages: squashImages(data.messages),
+    temperature: (data.temperature != null ? data.temperature : 1.0),
+    max_tokens: (data.max_tokens != null ? data.max_tokens : 250),
+    stream: false,
+  };
+  if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
+  if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
+  let r;
+  try {
+    r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    return json(502, { error: 'Сервер не смог связаться с Cloudflare.', detail: String(e && e.message || e) });
+  }
+  const out = await r.text();
+  if (r.ok) {
+    return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
+  }
+  const detail = upstreamError(r.status, out);
+  let msg = 'Cloudflare ответил ошибкой (HTTP ' + r.status + ').';
+  if (r.status === 401 || r.status === 403) msg = 'Cloudflare отклонил ключ API или аккаунт. Проверь ключ и Account ID в Настройках.';
+  else if (r.status === 429) msg = 'Cloudflare: лимит бесплатного тарифа. Подожди или выбери другую модель.';
+  else if (r.status === 404) msg = 'Cloudflare: такая модель или аккаунт не найдены. Проверь Account ID и название модели.';
+  else if (detail) msg = 'Ошибка Cloudflare: ' + detail;
+  return json(502, { error: msg, api_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
+}
+
 // ---------- Custom OpenAI-compatible API ----------
 function cleanBaseUrl(raw) {
   let u = String(raw || '').trim().replace(/\s+/g, '').replace(/^["']+|["']+$/g, '');
@@ -535,10 +577,11 @@ async function handleApi(request, url) {
   if (path === '/api/groq') provider = 'groq';
   else if (path === '/api/giga') provider = 'giga';
   else if (path === '/api/zai') provider = 'zai';
+  else if (path === '/api/cf') provider = 'cf';
   else if (path === '/api/custom') provider = 'custom';
   if (path === '/api/groq' && request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
   if (!provider) return json(400, { error: 'Не указан провайдер.' });
-  if (!['groq', 'giga', 'zai', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
+  if (!['groq', 'giga', 'zai', 'cf', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
 
   if (request.method === 'GET' && provider === 'giga') {
     if (!key) return json(400, { error: 'Нет ключа ГигаЧата.' });
@@ -566,6 +609,7 @@ async function handleApi(request, url) {
     if (provider === 'groq') return await callGroq(key, data);
     if (provider === 'giga') return await callGiga(key, data);
     if (provider === 'zai') return await callZai(key, data);
+    if (provider === 'cf') return await callCf(key, data);
     return await callCustom(key, data);
   } catch (e) {
     const m = String(e && e.message || e);

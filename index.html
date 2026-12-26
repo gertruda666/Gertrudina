@@ -211,6 +211,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button id="prov-groq" type="button">Groq</button>
           <button id="prov-giga" type="button">ГигаЧат</button>
           <button id="prov-zai" type="button">Z.ai</button>
+          <button id="prov-cf" type="button">Cloudflare</button>
           <button id="prov-custom" type="button">Другой API</button>
         </div>
       </div>
@@ -222,6 +223,21 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <p class="dgr" style="margin-top:8px">Любой OpenAI-совместимый API: запрос пойдёт на (адрес)/chat/completions с ключом из поля выше.</p>
         <button id="custom-save" class="btn" type="button">Сохранить адрес и модель</button>
       </div>
+      <div class="setgroup" id="cf-group" hidden>
+        <div class="lbl">Cloudflare Account ID</div>
+        <input id="cf-account" placeholder="32 символа из панели Cloudflare">
+        <div class="lbl" style="margin-top:10px">Модель Cloudflare (все бесплатные)</div>
+        <select id="cf-model">
+          <option value="@cf/openai/gpt-oss-120b">gpt-oss-120b (по умолчанию, 120B)</option>
+          <option value="@cf/zai-org/glm-4.7-flash">glm-4.7-flash (GLM, 131K контекст)</option>
+          <option value="@cf/qwen/qwen3.8-27b">qwen3.8-27b (Qwen, 262K контекст)</option>
+          <option value="@cf/google/gemma-4-26b-a4b-it">gemma-4-26b (Gemma 4)</option>
+          <option value="@cf/openai/gpt-oss-20b">gpt-oss-20b (быстрая, легче)</option>
+          <option value="@cf/meta/llama-4-scout-17b-16e-instruct">llama-4-scout-17b (Llama 4)</option>
+        </select>
+        <button id="cf-save" class="btn" type="button">Сохранить аккаунт и модель</button>
+        <p class="dgr" style="margin-top:8px">Лимит бесплатного тарифа: 10 000 «нейронов» в день. Ключ API вставь в поле «Ключ API» ниже и нажми «Сохранить ключ».</p>
+      </div>
       <div class="setgroup" id="groq-model-group" hidden>
         <div class="lbl">Модель Groq (для сильной модели нужен ключ с доступом; по умолчанию openai/gpt-oss-120b)</div>
         <input id="groq-model" placeholder="openai/gpt-oss-120b">
@@ -229,7 +245,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <p class="dgr" style="margin-top:8px">Флаг сессии: добавь ?model=MODEL_ID к адресу страницы, чтобы переопределить модель только для себя.</p>
       </div>
       <div class="setgroup">
-        <div class="lbl">Ключ API (api-ключ Groq, ГигаЧата, Z.ai или другого API — под выбранный провайдер)</div>
+        <div class="lbl">Ключ API (api-ключ Groq, ГигаЧата, Z.ai, Cloudflare или другого API — под выбранный провайдер)</div>
         <input id="key-in" type="password" placeholder="Вставь ключ…">
         <button id="key-save" class="btn" type="button">Сохранить ключ</button>
         <p class="dgr" id="key-state"></p>
@@ -387,7 +403,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -404,11 +420,12 @@ function load(){
     var raw=null;
     try{raw=localStorage.getItem(SKEY)}catch(e){raw=null}
     var s=raw?Object.assign(blank(),JSON.parse(raw)):blank();
-    if(!s.keys||typeof s.keys!=='object')s.keys={groq:'',giga:'',zai:'',custom:''};
+    if(!s.keys||typeof s.keys!=='object')s.keys={groq:'',giga:'',zai:'',custom:'',cf:''};
     if(!s.keys.groq)s.keys.groq='';
     if(!s.keys.giga)s.keys.giga='';
     if(!s.keys.zai)s.keys.zai='';
     if(!s.keys.custom)s.keys.custom='';
+    if(!s.keys.cf)s.keys.cf='';
     // старый общий ключ переносим к тому провайдеру, что был сохранён
     if(s.apiKey&&s.provider&&!s.keys[s.provider])s.keys[s.provider]=s.apiKey;
     if(!s.provider)s.provider='groq';
@@ -421,6 +438,8 @@ function load(){
     if(s.voicePick!=='ru-RU-SvetlanaNeural'&&s.voicePick!=='ru-RU-DmitryNeural')s.voicePick='ru-RU-SvetlanaNeural';
     if(!s.customUrl)s.customUrl='';
     if(!s.customModel)s.customModel='';
+    if(!s.cfAccount)s.cfAccount='';
+    if(!s.cfModel)s.cfModel='@cf/openai/gpt-oss-120b';
     if(!s.groqModel)s.groqModel='openai/gpt-oss-120b';
     if(!s.theme)s.theme='auto';
     if(!s.bg)s.bg='pink';
@@ -516,6 +535,11 @@ function keyFor(p){return (S.keys&&S.keys[p])||''}
 function groqModel(){
   var m=String((S&&S.groqModel)||'').trim();
   if(!m)m='openai/gpt-oss-120b';
+  return m;
+}
+function cfModel(){
+  var m=String((S&&S.cfModel)||'').trim();
+  if(!m)m='@cf/openai/gpt-oss-120b';
   return m;
 }
 function groqKey(){
@@ -746,7 +770,7 @@ $('tr-add').addEventListener('click',function(){
 });
 
 // --- настройки ---
-function providerName(p){return p==='groq'?'Groq':(p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':'другого API'))}
+function providerName(p){return p==='groq'?'Groq':(p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':(p==='cf'?'Cloudflare':'другого API')))}
 function promptVersion(){
   var m=document.querySelector('meta[name="gtr-version"]');
   var v=m?String(m.getAttribute('content')||''):'';
@@ -824,7 +848,11 @@ function renderSettings(){
   $('prov-groq').classList.toggle('act',S.provider==='groq');
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
+  $('prov-cf').classList.toggle('act',S.provider==='cf');
   $('prov-custom').classList.toggle('act',S.provider==='custom');
+  if($('cf-group'))$('cf-group').hidden=(S.provider!=='cf');
+  if($('cf-account'))$('cf-account').value=S.cfAccount||'';
+  if($('cf-model'))$('cf-model').value=cfModel();
   $('custom-group').hidden=(S.provider!=='custom');
   $('custom-url').value=S.customUrl||'';
   $('custom-model').value=S.customModel||'';
@@ -865,7 +893,13 @@ function renderSettings(){
 $('prov-groq').addEventListener('click',function(){S.provider='groq';save();renderSettings()});
 $('prov-giga').addEventListener('click',function(){S.provider='giga';save();renderSettings()});
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
+$('prov-cf').addEventListener('click',function(){S.provider='cf';save();renderSettings()});
 $('prov-custom').addEventListener('click',function(){S.provider='custom';save();renderSettings()});
+if($('cf-save'))$('cf-save').addEventListener('click',function(){
+  S.cfAccount=$('cf-account').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
+  S.cfModel=$('cf-model').value;
+  save();renderSettings();
+});
 $('custom-save').addEventListener('click',function(){
   S.customUrl=$('custom-url').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.customModel=$('custom-model').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
@@ -878,7 +912,7 @@ if($('groq-model-save'))$('groq-model-save').addEventListener('click',function()
 });
 $('key-save').addEventListener('click',function(){
   var v=$('key-in').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');if(!v)return;
-  if(!S.keys)S.keys={groq:'',giga:'',zai:'',custom:''};
+  if(!S.keys)S.keys={groq:'',giga:'',zai:'',custom:'',cf:''};
   S.keys[S.provider]=v;S.apiKey=v;save();renderSettings();
 });
 $('name-save').addEventListener('click',function(){
@@ -1315,7 +1349,7 @@ function apiFetch(body,key,provider,timeoutMs){
   var opts={method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store'};
   if(ctl)opts.signal=ctl.signal;
   // Groq идёт через серверный прокси того же домена (/api/groq), без прямого вызова api.groq.com
-  var url=(provider==='groq')?'/api/groq':'/api/chat';
+  var url=(provider==='groq')?'/api/groq':(provider==='cf'?'/api/cf':'/api/chat');
   return fetch(url,opts).then(function(r){
     if(tid)clearTimeout(tid);
     return r.text().then(function(t){
@@ -1432,7 +1466,7 @@ function openSettingsHint(text){
 }
 function ensureAnyProvider(){
   if(keyFor(S.provider))return true;
-  var order=['giga','zai','custom'];
+  var order=['giga','zai','cf','custom'];
   for(var i=0;i<order.length;i++){
     if(keyFor(order[i])){S.provider=order[i];save();renderSettings();return true}
   }
@@ -1442,6 +1476,7 @@ function providerSetupProblem(){
   if(!ensureAnyProvider())return 'Сначала вставь ключ '+providerName(S.provider)+' в поле выше и нажми «Сохранить ключ» — тогда сообщение отправится.';
   var p=S.provider;
   if(p==='custom'&&(!(S.customUrl||'').trim()||!(S.customModel||'').trim()))return 'Заполни «Адрес API» и «Название модели» и нажми «Сохранить адрес и модель» — тогда «Другой API» заработает.';
+  if(p==='cf'&&!(S.cfAccount||'').trim())return 'Заполни «Cloudflare Account ID» в Настройках и нажми «Сохранить аккаунт и модель» — тогда Cloudflare заработает.';
   return '';
 }
 
@@ -1484,6 +1519,7 @@ async function processOne(m){
       if(prov==='groq'||prov==='zai'||prov==='custom'){b.frequency_penalty=0.3;b.presence_penalty=0.2}
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
+      if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel()}
       return b;
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
@@ -1576,6 +1612,7 @@ async function runInitiative(){
     if(provider==='groq'||provider==='zai'||provider==='custom'){body.frequency_penalty=0.3;body.presence_penalty=0.2}
     if(provider==='custom'){body.baseUrl=(S.customUrl||'').trim();body.model=(S.customModel||'').trim()}
     if(provider==='groq'){body.model=groqModel()}
+    if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel()}
     var res=await apiFetch(body,key,provider,3000);
     if(!res||res.net||!res.r||!res.r.ok)return;
     var text=answerText(res);
