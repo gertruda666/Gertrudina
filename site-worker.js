@@ -636,17 +636,26 @@ async function handleApi(request, url) {
   if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.', detail: 'Нет ключа Groq в заголовке x-api-key.', raw: 'no key' });
   if (!Array.isArray(data.messages) || !data.messages.length) return json(400, { error: 'Пустые сообщения' });
   // Серверная обрезка истории: системные блоки + последние 12-15 реплик, лимит ~7500 токенов.
+  // ВАЖНО: сохраняем tool/tool_calls сообщения агента, иначе ломается вызов инструментов.
   const _sys = data.messages.filter(function(m){ return m && m.role === 'system'; });
-  const _conv = data.messages.filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant'); });
-  function _tok(m){ return Math.ceil(String((m && m.content) || '').length / 4); }
+  const _conv = data.messages.filter(function(m){ return m && m.role !== 'system'; });
+  function _tok(m){ return Math.ceil(String((m && m.content) || (m && m.tool_calls ? JSON.stringify(m.tool_calls) : '')).length / 4); }
+  // Граница среза: начинаем с user-сообщения, чтобы не оставлять «осиротевшие» tool-результаты.
+  function _safeSlice(arr, n) {
+    const start = Math.max(0, arr.length - n);
+    let i = start;
+    while (i < arr.length && arr[i].role !== 'user') i++;
+    if (i >= arr.length) i = start;
+    return arr.slice(i);
+  }
   let _keep = Math.min(15, _conv.length);
-  while (_keep > 12) {
-    const _slice = _conv.slice(-_keep);
+  while (_keep > 8) {
+    const _slice = _safeSlice(_conv, _keep);
     const _total = _sys.reduce(function(a,m){return a+_tok(m)},0) + _slice.reduce(function(a,m){return a+_tok(m)},0);
     if (_total <= 7500) break;
     _keep--;
   }
-  data.messages = _sys.concat(_conv.slice(-_keep));
+  data.messages = _sys.concat(_safeSlice(_conv, _keep));
   try { console.log('[GERTUDA-WORKER] messages:', JSON.stringify(data.messages)); } catch(e) {}
   try {
     if (provider === 'groq') return await callGroq(key, data);

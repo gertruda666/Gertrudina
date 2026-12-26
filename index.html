@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v80">
+<meta name="gtr-version" content="2026-12-26-prompt-v81">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -237,6 +237,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div class="lbl">Период (начало — конец)</div>
         <div class="row"><input id="cycle-start" type="date"><input id="cycle-end" type="date"></div>
         <button id="cycle-add" class="btn" type="button" style="margin-top:6px">Добавить период</button>
+        <div style="margin-top:10px">
+          <button id="cycle-flo-import" class="btn secondary" type="button">Импорт из Flo (JSON)</button>
+          <input id="cycle-flo-file" type="file" accept="application/json,.json" hidden>
+          <div id="cycle-flo-status" class="dgr" style="margin-top:6px"></div>
+        </div>
         <div class="lbl" style="margin-top:10px">Длина цикла (дней)</div>
         <input id="cycle-len" type="number" min="20" max="40" value="28">
         <button id="cycle-save-len" class="btn" type="button" style="margin-top:6px">Сохранить</button>
@@ -1057,6 +1062,44 @@ if($('cycle-add'))$('cycle-add').addEventListener('click',function(){
   save();renderCycle();
   $('cycle-start').value='';$('cycle-end').value='';
 });
+if($('cycle-flo-import'))$('cycle-flo-import').addEventListener('click',function(){$('cycle-flo-file').click()});
+if($('cycle-flo-file'))$('cycle-flo-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0];this.value='';if(!f)return;
+  var status=$('cycle-flo-status');
+  var rd=new FileReader();
+  rd.onload=function(){
+    var data=null;try{data=JSON.parse(rd.result)}catch(e){data=null}
+    if(!data){if(status)status.textContent='Файл не JSON.';return}
+    var op=data.operationalData||data;
+    var cycles=Array.isArray(op&&op.cycles)?op.cycles:(Array.isArray(data.cycles)?data.cycles:[]);
+    if(!cycles.length){if(status)status.textContent='Периоды в файле не найдены.';return}
+    var added=0;
+    cycles.forEach(function(c){
+      var s=c.period_start_date||c.start||c.startDate;
+      var e=c.period_end_date||c.end||c.endDate||'';
+      if(!s)return;
+      // нормализуем дату (может быть с временем)
+      s=String(s).slice(0,10);if(e)e=String(e).slice(0,10);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return;
+      var exists=S.cycle.periods.some(function(p){return p.start===s});
+      if(exists)return;
+      if(e&&e<s)e='';
+      S.cycle.periods.push({start:s,end:e||''});added++;
+    });
+    S.cycle.periods.sort(function(a,b){return a.start<b.start?-1:1});
+    // автоподсчёт длины цикла
+    if(S.cycle.periods.length>=2){
+      var p1=new Date(S.cycle.periods[S.cycle.periods.length-2].start+'T00:00:00');
+      var p2=new Date(S.cycle.periods[S.cycle.periods.length-1].start+'T00:00:00');
+      var diff=Math.round((p2-p1)/86400000);
+      if(diff>=20&&diff<=40)S.cycle.length=diff;
+    }
+    save();renderCycle();
+    if(status)status.textContent='Импортировано периодов: '+added+'. Всего: '+S.cycle.periods.length+'.';
+  };
+  rd.onerror=function(){if(status)status.textContent='Не удалось прочитать файл.'};
+  rd.readAsText(f);
+});
 if($('cycle-save-len'))$('cycle-save-len').addEventListener('click',function(){
   var v=parseInt($('cycle-len').value,10);
   if(!v||v<20||v>40){notice('Длина от 20 до 40 дней.');return}
@@ -1115,10 +1158,18 @@ function renderPhoto(){
   if(grid){
     grid.innerHTML='';
     S.photoOfDay.slice().reverse().forEach(function(p){
+      var wrap=document.createElement('div');wrap.style.position='relative';
       var im=document.createElement('img');
       im.src=p.photo;im.alt=p.date;im.title=p.date;
       im.style.width='100%';im.style.aspectRatio='1';im.style.objectFit='cover';im.style.borderRadius='6px';
-      grid.appendChild(im);
+      wrap.appendChild(im);
+      var del=document.createElement('button');del.type='button';del.textContent='✕';del.style.position='absolute';del.style.top='2px';del.style.right='2px';del.style.background='rgba(0,0,0,.6)';del.style.color='#fff';del.style.border='none';del.style.borderRadius='50%';del.style.width='22px';del.style.height='22px';del.style.cursor='pointer';del.style.fontSize='12px';del.style.lineHeight='22px';del.style.padding='0';
+      del.addEventListener('click',function(){
+        S.photoOfDay=S.photoOfDay.filter(function(x){return x.date!==p.date});
+        save();renderPhoto();
+      });
+      wrap.appendChild(del);
+      grid.appendChild(wrap);
     });
   }
 }
@@ -2151,10 +2202,12 @@ function runTool(name,args){
   if(name==='calculator'){
     try{
       var expr=String(args.expression||'').trim();
-      if(!/^[0-9+\-*/().,%\s]+$/.test(expr))return 'Ошибка: недопустимые символы';
+      if(!/^[0-9a-zA-Z+\-*/().,%\s]+$/.test(expr))return 'Ошибка: недопустимые символы';
       // проценты: 10% -> /100
       expr=expr.replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
-      var val=Function('"use strict";return ('+expr+')')();
+      // разрешаем математические функции через Math
+      expr=expr.replace(/\bsqrt\b/g,'Math.sqrt').replace(/\bpow\b/g,'Math.pow').replace(/\babs\b/g,'Math.abs').replace(/\bround\b/g,'Math.round').replace(/\bfloor\b/g,'Math.floor').replace(/\bceil\b/g,'Math.ceil').replace(/\bsin\b/g,'Math.sin').replace(/\bcos\b/g,'Math.cos').replace(/\btan\b/g,'Math.tan').replace(/\blog\b/g,'Math.log').replace(/\bPI\b/g,'Math.PI');
+      var val=new Function('Math','"use strict";return ('+expr+')')(Math);
       if(typeof val!=='number'||!isFinite(val))return 'Ошибка вычисления';
       return String(Math.round(val*1e9)/1e9);
     }catch(e){return 'Ошибка: '+String(e&&e.message||e)}
@@ -2601,8 +2654,8 @@ async function processOne(m){
   try{
     var provider=S.provider;
     var idx=S.chat.indexOf(m);
-    // только последние 6 сообщений (3 реплики туда-обратно): старая бессвязная история не тянет тон
-    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-6);
+    // последние 10 сообщений (5 реплик туда-обратно): больше контекста для умного ответа
+    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-10);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var astroReq=/астролог|гороскоп|натальн|судьб|совместимост|зодиак|планет|асцендент|транзит|предсказани|прогноз|таро|нумеролог|числ|и-цзин|сон(?!я)|сны|снов|сновиден|новогодн/i.test(String(lastUser));
@@ -2611,7 +2664,7 @@ async function processOne(m){
       var ctx=contextPrompt(lastUser);
       var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       try{console.log('[Гертруда] system prompt sent:',sysPrompt());console.log('[Гертруда] messages sent:',JSON.stringify(msgs));}catch(e){}
-      var b={provider:prov,messages:msgs,temperature:0.4,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
+      var b={provider:prov,messages:msgs,temperature:0.5,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
       if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='high'}
