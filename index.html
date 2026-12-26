@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v53">
+<meta name="gtr-version" content="2026-12-26-prompt-v54">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -196,6 +196,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
   <main id="main">
     <section id="tab-chat">
       <div class="chat-toolbar" style="padding:8px 16px 0"><button id="new-chat-btn" class="btn-new-chat" type="button">Новый чат</button></div>
+      <div style="padding:0 16px 8px"><input id="chat-search" placeholder="Поиск по истории…"><div id="chat-search-results" class="magic-out" style="margin-top:6px;display:none"></div></div>
       <div id="msgs"></div>
       <div class="composer">
         <div id="imgprev" class="imgprev" hidden>
@@ -252,6 +253,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div class="lbl">Предсказание на день</div>
         <button id="astro-day" class="btn" type="button">Получить предсказание</button>
         <div id="astro-day-out" class="magic-out"></div>
+        <button id="astro-day-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить в дневник</button>
       </div>
       <div class="setgroup">
         <div class="lbl">Гадание на таро</div>
@@ -259,6 +261,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <button id="tarot-go" class="btn" type="button">Вытянуть 3 карты</button>
         <div id="tarot-cards" class="tarot-cards"></div>
         <div id="tarot-out" class="magic-out"></div>
+        <button id="tarot-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить в дневник</button>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Сохранённые расклады</div>
+        <div id="saved-magic" class="magic-out"></div>
       </div>
       <div class="setgroup">
         <div class="lbl">Расшифровка сна</div>
@@ -1060,6 +1067,31 @@ function renderMagic(){
   }
   if($('astro-desc'))$('astro-desc').textContent=a.desc||'';
   if($('astro-day-out'))$('astro-day-out').textContent=a.dayText||'';
+  renderSavedMagic();
+}
+function saveMagicEntry(type,title,text){
+  text=String(text||'').trim();
+  if(!text)return;
+  if(!Array.isArray(S.diary))S.diary=[];
+  S.diary.unshift({id:Date.now(),date:okDate(new Date()),type:type,title:title,text:text});
+  if(S.diary.length>50)S.diary=S.diary.slice(0,50);
+  save();renderSavedMagic();
+}
+function renderSavedMagic(){
+  var el=$('saved-magic');if(!el)return;
+  var items=S.diary||[];
+  if(!items.length){el.innerHTML='<div class="dgr">Пока ничего не сохранено.</div>';return}
+  var html='';
+  items.forEach(function(e){
+    var typeLabel=e.type==='tarot'?'Таро':(e.type==='day'?'Предсказание дня':(e.type==='dream'?'Сон':'Запись'));
+    html+='<div class="mem-item" style="margin-bottom:8px"><div class="mem-head"><span class="mem-date">'+esc(e.date)+'</span><span class="mem-tag">'+esc(typeLabel)+'</span></div><div style="font-weight:600;margin:2px 0">'+esc(e.title||'')+'</div><div style="white-space:pre-wrap">'+esc(e.text)+'</div><button class="mem-del" type="button" data-del="'+e.id+'">✕</button></div>';
+  });
+  el.innerHTML=html;
+  el.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(){
+    var id=+b.getAttribute('data-del');
+    S.diary=(S.diary||[]).filter(function(x){return x.id!==id});
+    save();renderSavedMagic();
+  })});
 }
 function astroInputs(){
   var date=$('astro-date').value,time=$('astro-time').value||'12:00',tz=parseFloat($('astro-tz').value),lat=parseFloat($('astro-lat').value),lon=parseFloat($('astro-lon').value),city=$('astro-city').value.trim();
@@ -1100,6 +1132,11 @@ $('astro-day').addEventListener('click',async function(){
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
   out.className='magic-out';out.textContent=r.text;S.astro.dayDate=okDate(now);S.astro.dayText=r.text;save();
 });
+if($('astro-day-save'))$('astro-day-save').addEventListener('click',function(){
+  var t=$('astro-day-out')?$('astro-day-out').textContent.trim():'';
+  if(!t||t==='Смотрит в небо…'){notice('Сначала получи предсказание.');return}
+  saveMagicEntry('day','Предсказание на '+okDate(new Date()),t);
+});
 function okDate(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
 function buildDeck(){
   var major=['Шут','Маг','Верховная Жрица','Императрица','Император','Верховный Жрец','Влюблённые','Колесница','Сила','Отшельник','Колесо Фортуны','Справедливость','Повешенный','Смерть','Умеренность','Дьявол','Башня','Звезда','Луна','Солнце','Суд','Мир'];
@@ -1130,6 +1167,25 @@ $('tarot-go').addEventListener('click',async function(){
   btn.disabled=false;
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
   out.className='magic-out';out.textContent=r.text;
+});
+if($('tarot-save'))$('tarot-save').addEventListener('click',function(){
+  var t=$('tarot-out')?$('tarot-out').textContent.trim():'';
+  if(!t||t==='Раскладывает карты…'){notice('Сначала вытяни карты.');return}
+  var q=($('tarot-q').value||'').trim();
+  saveMagicEntry('tarot','Таро: '+(q||'общий расклад'),t);
+});
+if($('chat-search'))$('chat-search').addEventListener('input',function(){
+  var q=String(this.value||'').trim().toLowerCase();
+  var el=$('chat-search-results');if(!el)return;
+  if(!q){el.style.display='none';el.innerHTML='';return}
+  var res=(S.chat||[]).filter(function(m){return String(m.content||'').toLowerCase().indexOf(q)>=0}).slice(-30);
+  if(!res.length){el.style.display='block';el.innerHTML='<div class="dgr">Ничего не найдено.</div>';return}
+  var html=res.map(function(m){
+    var who=m.role==='user'?'Ты':'Гертруда';
+    var txt=String(m.content||'').replace(/</g,'&lt;');
+    return '<div style="margin-bottom:6px"><b>'+esc(who)+':</b> '+txt+'</div>';
+  }).join('');
+  el.style.display='block';el.innerHTML=html;
 });
 $('dream-go').addEventListener('click',async function(){
   var out=$('dream-out'),btn=this,v=($('dream-in').value||'').trim();
