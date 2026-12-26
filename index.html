@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v55">
+<meta name="gtr-version" content="2026-12-26-prompt-v56">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -223,6 +223,32 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <textarea id="lore-in" placeholder="Вставь текст…"></textarea>
       <button id="lore-add" class="btn" type="button">Добавить в лор</button>
       <ul id="lore-list" style="margin-top:14px"></ul>
+    </section>
+    <section id="tab-cycle" hidden>
+      <h2>Цикл</h2>
+      <p class="hint">Отслеживай цикл и получай мягкие советы по фазам.</p>
+      <div class="setgroup">
+        <div class="lbl">Начало месячных</div>
+        <div class="row"><input id="cycle-start" type="date"><button id="cycle-add" class="btn" type="button">Добавить</button></div>
+        <div class="lbl" style="margin-top:10px">Длина цикла (дней)</div>
+        <input id="cycle-len" type="number" min="20" max="40" value="28">
+        <button id="cycle-save-len" class="btn" type="button" style="margin-top:6px">Сохранить</button>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Фаза сегодня</div>
+        <div id="cycle-phase" class="magic-out"></div>
+        <div class="lbl" style="margin-top:10px">Прогноз</div>
+        <div id="cycle-forecast" class="magic-out"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">История</div>
+        <div id="cycle-history" class="magic-out"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Совет Гертруды по фазе</div>
+        <button id="cycle-advice" class="btn" type="button">Получить совет</button>
+        <div id="cycle-advice-out" class="magic-out"></div>
+      </div>
     </section>
     <section id="tab-mood" hidden>
       <h2>Как я сегодня</h2>
@@ -479,6 +505,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-chat" class="act" type="button"><span class="ico">💬</span><span>Важный разговор</span></button>
     <button data-tab="tab-mem" type="button"><span class="ico">🧠</span><span>Память</span></button>
     <button data-tab="tab-mood" type="button"><span class="ico">🌸</span><span>Настроение</span></button>
+    <button data-tab="tab-cycle" type="button"><span class="ico">🩸</span><span>Цикл</span></button>
     <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
   </nav>
 </div>
@@ -497,7 +524,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,cycle:{starts:[],length:28},autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -543,6 +570,9 @@ function load(){
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
+    if(!s.cycle||typeof s.cycle!=='object'||Array.isArray(s.cycle))s.cycle={starts:[],length:28};
+    if(!Array.isArray(s.cycle.starts))s.cycle.starts=[];
+    if(typeof s.cycle.length!=='number')s.cycle.length=28;
     if(s.moodReview&&typeof s.moodReview!=='object')s.moodReview=null;
     if(typeof s.autoFallback!=='boolean')s.autoFallback=true;
     if(typeof s.autoMemory!=='boolean')s.autoMemory=true;
@@ -697,7 +727,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-mood','tab-set','tab-magic'];
+var tabs=['tab-chat','tab-mem','tab-mood','tab-cycle','tab-set','tab-magic'];
 function applyTheme(){
   var t=S.theme||'auto';
   var dark=false;
@@ -779,7 +809,7 @@ for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',fun
 var _hdrGear=$('hdr-gear');
 if(_hdrGear)_hdrGear.addEventListener('click',function(){showTab('tab-set')});
 
-function renderAll(){renderMem();renderLore();renderMood();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderMood();renderCycle();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -900,6 +930,79 @@ $('mood-review').addEventListener('click',async function(){
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
   out.className='magic-out';out.textContent=r.text;
   S.moodReview={week:moodWeekKey(new Date()),text:r.text,t:Date.now()};save();
+});
+
+function cyclePhaseDays(startStr){
+  if(!startStr)return null;
+  var s=new Date(startStr+'T00:00:00');
+  var now=new Date();
+  var diff=Math.floor((now-s)/(86400000));
+  if(diff<0)return null;
+  var len=S.cycle.length||28;
+  var dayInCycle=(diff%len)+1;
+  if(dayInCycle<=5)return {name:'Менструация',day:dayInCycle};
+  if(dayInCycle<=13)return {name:'Фолликулярная фаза',day:dayInCycle};
+  if(dayInCycle<=16)return {name:'Овуляция',day:dayInCycle};
+  return {name:'Лютеиновая фаза',day:dayInCycle};
+}
+function renderCycle(){
+  var el=$('cycle-start');
+  var hist=$('cycle-history');
+  var phaseEl=$('cycle-phase');
+  var forecastEl=$('cycle-forecast');
+  var lenInput=$('cycle-len');
+  if(lenInput)lenInput.value=S.cycle.length||28;
+  if(phaseEl){
+    var starts=S.cycle.starts||[];
+    var last=starts.length?starts[starts.length-1]:null;
+    if(last){
+      var ph=cyclePhaseDays(last);
+      if(ph)phaseEl.textContent='Сегодня: день '+ph.day+' цикла — '+ph.name+'.';
+      else phaseEl.textContent='';
+    }else phaseEl.textContent='Добавь дату начала, чтобы увидеть фазу.';
+  }
+  if(forecastEl){
+    var starts2=S.cycle.starts||[];
+    var last2=starts2.length?starts2[starts2.length-1]:null;
+    if(last2){
+      var s=new Date(last2+'T00:00:00');
+      var len=S.cycle.length||28;
+      var next=new Date(s.getTime()+len*86400000);
+      var nextStr=okDate(next);
+      forecastEl.textContent='Следующее начало: около '+nextStr+'. Длина цикла: '+len+' дней.';
+    }else forecastEl.textContent='';
+  }
+  if(hist){
+    var starts3=S.cycle.starts||[];
+    if(!starts3.length){hist.innerHTML='<div class="dgr">Пока нет записей.</div>';return}
+    var html=starts3.slice().reverse().map(function(d){return '<div style="margin-bottom:4px">'+esc(d)+'</div>'}).join('');
+    hist.innerHTML=html;
+  }
+}
+if($('cycle-add'))$('cycle-add').addEventListener('click',function(){
+  var v=$('cycle-start').value;
+  if(!v){notice('Укажи дату.');return}
+  if(!S.cycle.starts.includes(v))S.cycle.starts.push(v);
+  S.cycle.starts.sort();
+  save();renderCycle();
+});
+if($('cycle-save-len'))$('cycle-save-len').addEventListener('click',function(){
+  var v=parseInt($('cycle-len').value,10);
+  if(!v||v<20||v>40){notice('Длина от 20 до 40 дней.');return}
+  S.cycle.length=v;save();renderCycle();
+});
+if($('cycle-advice'))$('cycle-advice').addEventListener('click',async function(){
+  var out=$('cycle-advice-out'),btn=this;
+  var starts=S.cycle.starts||[];
+  var last=starts.length?starts[starts.length-1]:null;
+  var phase=last?cyclePhaseDays(last):null;
+  var ph=phase?phase.name:'неизвестна';
+  btn.disabled=true;out.className='magic-out';out.textContent='Думает…';
+  var q='Сейчас у меня фаза цикла: '+ph+'. Дай короткий мягкий совет на сегодня: как позаботиться о себе, что делать/чего избегать, настроение. В характере Гертруды, 3–5 предложений, без пугающих формулировок.';
+  var r=await magicAsk(q,400);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;
 });
 
 // --- астрология: натальная карта, таро, сны, предсказание ---
@@ -1840,6 +1943,15 @@ function contextPrompt(lastUser){
   try{
     var ast=S.astro||{};
     if(ast.chart&&/астролог|гороскоп|натальн|карт[аеуы]|судьб|совмест|знак|планет|асцен|транзит|предсказ|характер/i.test(lu))parts.push('Её натальная карта (используй, когда она спрашивает про судьбу, характер, совместимость, знаки):\n'+chartText(ast.chart));
+  }catch(e){}
+  try{
+    var cyc=S.cycle||{};
+    var cstarts=cyc.starts||[];
+    if(cstarts.length){
+      var clast=cstarts[cstarts.length-1];
+      var cph=cyclePhaseDays(clast);
+      if(cph)parts.push('Фаза её цикла сегодня: день '+cph.day+' — '+cph.name+'. Учитывай это в советах (мягко, без навязчивости).');
+    }
   }catch(e){}
   return parts.join('\n\n');
 }
