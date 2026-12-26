@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v43">
+<meta name="gtr-version" content="2026-12-26-prompt-v44">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -63,6 +63,9 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent-strong);o
 header{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
 header .face{font-size:30px}
 header b{font-size:18px;color:var(--accent-ink)}
+.hdr-gear{margin-left:auto;background:none;border:none;color:var(--dim);cursor:pointer;padding:6px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.hdr-gear.act{color:var(--accent-strong)}
+.hdr-gear svg{display:block}
 .storewarn{background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--accent-ink);font-size:14px;padding:8px 16px;line-height:1.35}
 main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 section{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;max-width:640px;margin:0 auto;width:100%}
@@ -188,7 +191,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 </div>
 
 <div id="app" hidden>
-  <header><div class="face" id="hface">🎀</div><b>ШО?</b><span class="ver-badge" id="ver-badge"></span></header>
+  <header><div class="face" id="hface">🎀</div><b>ШО?</b><span class="ver-badge" id="ver-badge"></span><button id="hdr-gear" class="hdr-gear" type="button" aria-label="Настройки" title="Настройки"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></header>
   <div id="store-warn" class="storewarn" hidden></div>
   <main id="main">
     <section id="tab-chat">
@@ -454,7 +457,6 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-chat" class="act" type="button"><span class="ico">💬</span><span>Важный разговор</span></button>
     <button data-tab="tab-mem" type="button"><span class="ico">🧠</span><span>Память</span></button>
     <button data-tab="tab-mood" type="button"><span class="ico">🌸</span><span>Настроение</span></button>
-    <button data-tab="tab-set" type="button"><span class="ico">⚙️</span><span>Настройки</span></button>
     <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
   </nav>
 </div>
@@ -695,6 +697,7 @@ function showTab(id){
   tabs.forEach(function(t){$(t).hidden=(t!==id)});
   var ns=document.querySelectorAll('.nav button');
   for(var i=0;i<ns.length;i++){ns[i].classList.toggle('act',ns[i].getAttribute('data-tab')===id)}
+  var hg=$('hdr-gear');if(hg)hg.classList.toggle('act',id==='tab-set');
   if(id==='tab-chat')chatBottom();
 }
 function chatBottom(){
@@ -750,6 +753,8 @@ if(_ncb2)_ncb2.addEventListener('click',startNewChat);
 
 var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
+var _hdrGear=$('hdr-gear');
+if(_hdrGear)_hdrGear.addEventListener('click',function(){showTab('tab-set')});
 
 function renderAll(){renderMem();renderLore();renderMood();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
