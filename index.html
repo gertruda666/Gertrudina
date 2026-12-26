@@ -152,6 +152,16 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .tarot-card .tc-ico{font-size:24px;display:block;margin-bottom:4px}
 .tarot-card.rev .tc-ico{transform:rotate(180deg);display:inline-block}
 .tarot-card .tc-rev{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+.mood-picks{display:flex;gap:6px;margin:8px 0 12px}
+.mood-picks .mood-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:12px}
+.mood-picks .mb-ico{font-size:24px;line-height:1.1}
+.mood-picks .mb-lbl{font-weight:500}
+.mood-week{margin-top:14px}
+.mood-week-row{display:flex;gap:6px}
+.mood-cell{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 2px;text-align:center}
+.mood-cell.today{border-color:var(--accent)}
+.mood-cell-ico{font-size:20px;line-height:1.2}
+.mood-cell-day{font-size:11px;color:var(--dim);margin-top:2px}
 @media (prefers-reduced-motion: reduce){.shake{animation:none}#mic.rec{animation:none}}
 </style>
 </head>
@@ -201,12 +211,16 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <button id="lore-add" class="btn" type="button">Добавить в лор</button>
       <ul id="lore-list" style="margin-top:14px"></ul>
     </section>
-    <section id="tab-diary" hidden>
-      <h2>Дневник</h2>
-      <p class="hint">Записи с датой. Гертруда видит последние записи и помнит их.</p>
-      <textarea id="diary-in" placeholder="Что было сегодня…"></textarea>
-      <button id="diary-add" class="btn" type="button">Записать</button>
-      <div id="diary-list" style="margin-top:14px"></div>
+    <section id="tab-mood" hidden>
+      <h2>Как я сегодня</h2>
+      <p class="hint">Отмечай настроение одним касанием. В конце недели Гертруда разберёт, что было и почему.</p>
+      <div id="mood-today-btns" class="mood-picks"></div>
+      <textarea id="mood-note" placeholder="Пара слов о дне (необязательно)…"></textarea>
+      <button id="mood-save" class="btn" type="button">Сохранить день</button>
+      <p id="mood-hint" class="dgr"></p>
+      <div id="mood-week" class="mood-week"></div>
+      <button id="mood-review" class="btn" type="button" style="margin-top:8px">Разбор недели</button>
+      <div id="mood-review-out" class="magic-out"></div>
     </section>
     <section id="tab-magic" hidden>
       <h2>Астролог</h2>
@@ -339,7 +353,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <input type="file" id="backup-file" accept="application/json,.json" hidden>
         <p class="dgr" id="backup-msg"></p>
         <div id="backup-confirm" class="confirm" hidden>
-          <p>Заменить все данные в этом браузере содержимым файла? Память, лор, дневник, трекеры, переписка и ключи будут заменены целиком.</p>
+          <p>Заменить все данные в этом браузере содержимым файла? Память, лор, трекер настроения, астрология, переписка и ключи будут заменены целиком.</p>
           <div class="row">
             <button id="backup-yes" class="btn danger" type="button">Заменить</button>
             <button id="backup-no" class="btn" type="button">Отмена</button>
@@ -415,14 +429,14 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
-        <p class="dgr">Удалит память, лор, дневник, астрологию и переписку из этого браузера.</p>
+        <p class="dgr">Удалит память, лор, трекер настроения, астрологию и переписку из этого браузера.</p>
       </div>
     </section>
   </main>
   <nav class="nav">
     <button data-tab="tab-chat" class="act" type="button"><span class="ico">💬</span><span>Важный разговор</span></button>
     <button data-tab="tab-mem" type="button"><span class="ico">🧠</span><span>Память</span></button>
-    <button data-tab="tab-diary" type="button"><span class="ico">📖</span><span>Дневник</span></button>
+    <button data-tab="tab-mood" type="button"><span class="ico">🌸</span><span>Настроение</span></button>
     <button data-tab="tab-set" type="button"><span class="ico">⚙️</span><span>Настройки</span></button>
     <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
   </nav>
@@ -442,7 +456,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -487,6 +501,8 @@ function load(){
     // лор мог сохраниться строкой — приводим к массиву, данные не теряем
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
+    if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
+    if(s.moodReview&&typeof s.moodReview!=='object')s.moodReview=null;
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
     if(!s.astro||typeof s.astro!=='object')s.astro={};
     if(typeof s.astro.date!=='string')s.astro.date='';
@@ -621,7 +637,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-diary','tab-set','tab-magic'];
+var tabs=['tab-chat','tab-mem','tab-mood','tab-set','tab-magic'];
 function applyTheme(){
   var t=S.theme||'auto';
   var dark=false;
@@ -700,7 +716,7 @@ if(_ncb2)_ncb2.addEventListener('click',startNewChat);
 var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
 
-function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderMood();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -734,22 +750,93 @@ $('lore-add').addEventListener('click',function(){
   S.lore.unshift(v);save();$('lore-in').value='';renderLore();
 });
 
-// --- дневник ---
+// --- трекер настроения: отметка дня и разбор недели ---
 function dstr(d){var p=function(n){return(n<10?'0':'')+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()}
-function renderDiary(){
-  var ul=$('diary-list');ul.innerHTML='';
-  S.diary.forEach(function(m,ix){
-    var li=document.createElement('div');li.className='item';li.style.display='block';
-    var sp=document.createElement('span');sp.textContent=m.text;sp.style.whiteSpace='pre-wrap';
-    var dt=document.createElement('div');dt.className='dgr';dt.textContent=dstr(new Date(m.t));
-    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';
-    x.addEventListener('click',function(){S.diary.splice(ix,1);save();renderDiary()});
-    li.appendChild(x);li.appendChild(dt);li.appendChild(sp);ul.appendChild(li);
-  });
+var MOOD_SCALE=[{v:5,e:'😄',l:'отлично'},{v:4,e:'🙂',l:'хорошо'},{v:3,e:'😐',l:'норм'},{v:2,e:'😕',l:'так себе'},{v:1,e:'😢',l:'плохо'}];
+var moodPick=0;
+function mkDateKey(d){var p=function(n){return(n<10?'0':'')+n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());var wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}
+function moodWeekKey(d){return mkDateKey(weekStart(d))}
+function moodEmoji(v){var f=MOOD_SCALE.filter(function(m){return m.v===v})[0];return f?f.e:'·'}
+function moodLabel(v){var f=MOOD_SCALE.filter(function(m){return m.v===v})[0];return f?f.l:'—'}
+function renderMood(){
+  var box=$('mood-today-btns');
+  if(box){
+    box.innerHTML='';
+    var tk=mkDateKey(new Date());
+    var cur=S.moodLog[tk];
+    if(!moodPick&&cur)moodPick=cur.v;
+    MOOD_SCALE.forEach(function(m){
+      var b=document.createElement('button');b.type='button';b.className='mood-btn'+(moodPick===m.v?' act':'');
+      var ic=document.createElement('span');ic.className='mb-ico';ic.textContent=m.e;
+      var lb=document.createElement('span');lb.className='mb-lbl';lb.textContent=m.l;
+      b.appendChild(ic);b.appendChild(lb);
+      b.addEventListener('click',function(){moodPick=m.v;var h=$('mood-hint');if(h)h.textContent='';renderMood()});
+      box.appendChild(b);
+    });
+    var note=$('mood-note');
+    if(note&&document.activeElement!==note&&!note.getAttribute('data-dirty'))note.value=(cur&&cur.note)||'';
+  }
+  var wk=$('mood-week');
+  if(wk){
+    wk.innerHTML='';
+    var st=weekStart(new Date());
+    var days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    var row=document.createElement('div');row.className='mood-week-row';
+    var filled=0,sum=0,tk2=mkDateKey(new Date());
+    for(var i=0;i<7;i++){
+      var dd=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i);
+      var k=mkDateKey(dd);
+      var ent=S.moodLog[k];
+      var cell=document.createElement('div');cell.className='mood-cell'+(tk2===k?' today':'');
+      var ic2=document.createElement('div');ic2.className='mood-cell-ico';ic2.textContent=ent?moodEmoji(ent.v):'·';
+      if(ent&&ent.note)ic2.title=ent.note;
+      var dl=document.createElement('div');dl.className='mood-cell-day';dl.textContent=days[i];
+      cell.appendChild(ic2);cell.appendChild(dl);row.appendChild(cell);
+      if(ent){filled++;sum+=ent.v}
+    }
+    wk.appendChild(row);
+    var st2=document.createElement('div');st2.className='dgr';st2.style.marginTop='6px';
+    st2.textContent=filled?('Заполнено дней: '+filled+' из 7 · среднее '+(sum/filled).toFixed(1)+' из 5'):'На этой неделе пока нет отметок.';
+    wk.appendChild(st2);
+  }
+  var ro=$('mood-review-out');
+  if(ro){
+    if(S.moodReview&&S.moodReview.week===moodWeekKey(new Date()))ro.textContent=S.moodReview.text||'';
+    else ro.textContent='';
+  }
 }
-$('diary-add').addEventListener('click',function(){
-  var v=$('diary-in').value.trim();if(!v)return;
-  S.diary.unshift({t:Date.now(),text:v});save();$('diary-in').value='';renderDiary();
+$('mood-note').addEventListener('input',function(){this.setAttribute('data-dirty','1')});
+$('mood-save').addEventListener('click',function(){
+  var hint=$('mood-hint');
+  if(!moodPick){if(hint)hint.textContent='Сначала выбери смайлик.';return}
+  var tk=mkDateKey(new Date());
+  var note=$('mood-note');
+  S.moodLog[tk]={v:moodPick,note:(note.value||'').trim(),t:Date.now()};
+  save();
+  if(note)note.removeAttribute('data-dirty');
+  if(hint)hint.textContent='День сохранён.';
+  renderMood();
+});
+$('mood-review').addEventListener('click',async function(){
+  var out=$('mood-review-out'),btn=this;
+  var st=weekStart(new Date());
+  var days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  var lines=[],filled=0,sum=0,end=null;
+  for(var i=0;i<7;i++){
+    var dd=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i);
+    end=dd;
+    var k=mkDateKey(dd),ent=S.moodLog[k];
+    if(ent){filled++;sum+=ent.v;lines.push(k+' ('+days[i]+'): '+ent.v+'/5 — '+moodLabel(ent.v)+(ent.note?', заметка: «'+ent.note+'»':''))}
+  }
+  if(!filled){out.className='magic-out err';out.textContent='На этой неделе ещё нет отметок настроения.';return}
+  btn.disabled=true;out.className='magic-out';out.textContent='Разбирает неделю…';
+  var q='Разбери мою неделю по трекеру настроения. Неделя с '+mkDateKey(st)+' по '+mkDateKey(end)+'.\nОтметки:\n'+lines.join('\n')+'\nСреднее: '+(sum/filled).toFixed(1)+' из 5, заполнено дней: '+filled+' из 7.\nСделай: 1) короткий вывод о неделе; 2) на что похожи подъёмы и спады (учитывай заметки); 3) 2–3 конкретных совета на следующую неделю. Живо, в своём характере, но по делу. 200–300 слов.';
+  var r=await magicAsk(q,700);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;
+  S.moodReview={week:moodWeekKey(new Date()),text:r.text,t:Date.now()};save();
 });
 
 // --- астрология: натальная карта, таро, сны, предсказание ---
@@ -1576,8 +1663,15 @@ function contextPrompt(){
   }catch(e){}
   if(S.memory.length)parts.push('Память о ней:\n'+S.memory.slice(-5).map(function(m){return '- '+m}).join('\n'));
   if(S.lore.length)parts.push('Лор о жизни хозяйки:\n'+S.lore.slice(-5).map(function(m){return '- '+m}).join('\n'));
-  var d=S.diary.slice(0,2);
-  if(d.length)parts.push('Последние записи дневника:\n'+d.map(function(m){return '- ['+dstr(new Date(m.t))+'] '+m.text}).join('\n'));
+  try{
+    var ml=S.moodLog||{},today=new Date(),ms=[];
+    for(var mi=13;mi>=0;mi--){
+      var mdd=new Date(today.getFullYear(),today.getMonth(),today.getDate()-mi),mk=mkDateKey(mdd),me=ml[mk];
+      if(me&&me.v)ms.push(mk+': '+moodEmoji(me.v)+' '+moodLabel(me.v)+(me.note?' — '+me.note:''));
+    }
+    if(ms.length)parts.push('Её настроение за последние две недели:\n'+ms.join('\n'));
+    if(S.moodReview&&S.moodReview.text)parts.push('Её последний разбор недели:\n'+String(S.moodReview.text).slice(0,600));
+  }catch(e){}
   try{
     var ast=S.astro||{};
     if(ast.chart)parts.push('Её натальная карта (используй, когда она спрашивает про судьбу, характер, совместимость, знаки):\n'+chartText(ast.chart));
