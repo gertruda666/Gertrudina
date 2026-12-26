@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v56">
+<meta name="gtr-version" content="2026-12-26-prompt-v57">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -228,8 +228,9 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <h2>Цикл</h2>
       <p class="hint">Отслеживай цикл и получай мягкие советы по фазам.</p>
       <div class="setgroup">
-        <div class="lbl">Начало месячных</div>
-        <div class="row"><input id="cycle-start" type="date"><button id="cycle-add" class="btn" type="button">Добавить</button></div>
+        <div class="lbl">Период (начало — конец)</div>
+        <div class="row"><input id="cycle-start" type="date"><input id="cycle-end" type="date"></div>
+        <button id="cycle-add" class="btn" type="button" style="margin-top:6px">Добавить период</button>
         <div class="lbl" style="margin-top:10px">Длина цикла (дней)</div>
         <input id="cycle-len" type="number" min="20" max="40" value="28">
         <button id="cycle-save-len" class="btn" type="button" style="margin-top:6px">Сохранить</button>
@@ -524,7 +525,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,cycle:{starts:[],length:28},autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,cycle:{periods:[],length:28},autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -570,8 +571,9 @@ function load(){
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
-    if(!s.cycle||typeof s.cycle!=='object'||Array.isArray(s.cycle))s.cycle={starts:[],length:28};
-    if(!Array.isArray(s.cycle.starts))s.cycle.starts=[];
+    if(!s.cycle||typeof s.cycle!=='object'||Array.isArray(s.cycle))s.cycle={periods:[],length:28};
+    if(!Array.isArray(s.cycle.periods))s.cycle.periods=[];
+    if(Array.isArray(s.cycle.starts)){s.cycle.starts.forEach(function(d){s.cycle.periods.push({start:d,end:''})});delete s.cycle.starts}
     if(typeof s.cycle.length!=='number')s.cycle.length=28;
     if(s.moodReview&&typeof s.moodReview!=='object')s.moodReview=null;
     if(typeof s.autoFallback!=='boolean')s.autoFallback=true;
@@ -945,46 +947,64 @@ function cyclePhaseDays(startStr){
   if(dayInCycle<=16)return {name:'Овуляция',day:dayInCycle};
   return {name:'Лютеиновая фаза',day:dayInCycle};
 }
+function cycleLastStart(){
+  var ps=S.cycle.periods||[];
+  if(!ps.length)return null;
+  return ps[ps.length-1].start;
+}
 function renderCycle(){
-  var el=$('cycle-start');
   var hist=$('cycle-history');
   var phaseEl=$('cycle-phase');
   var forecastEl=$('cycle-forecast');
   var lenInput=$('cycle-len');
   if(lenInput)lenInput.value=S.cycle.length||28;
+  var last=cycleLastStart();
   if(phaseEl){
-    var starts=S.cycle.starts||[];
-    var last=starts.length?starts[starts.length-1]:null;
     if(last){
       var ph=cyclePhaseDays(last);
       if(ph)phaseEl.textContent='Сегодня: день '+ph.day+' цикла — '+ph.name+'.';
       else phaseEl.textContent='';
-    }else phaseEl.textContent='Добавь дату начала, чтобы увидеть фазу.';
+    }else phaseEl.textContent='Добавь период, чтобы увидеть фазу.';
   }
   if(forecastEl){
-    var starts2=S.cycle.starts||[];
-    var last2=starts2.length?starts2[starts2.length-1]:null;
-    if(last2){
-      var s=new Date(last2+'T00:00:00');
+    if(last){
+      var s=new Date(last+'T00:00:00');
       var len=S.cycle.length||28;
       var next=new Date(s.getTime()+len*86400000);
-      var nextStr=okDate(next);
-      forecastEl.textContent='Следующее начало: около '+nextStr+'. Длина цикла: '+len+' дней.';
+      forecastEl.textContent='Следующее начало: около '+okDate(next)+'. Длина цикла: '+len+' дней.';
     }else forecastEl.textContent='';
   }
   if(hist){
-    var starts3=S.cycle.starts||[];
-    if(!starts3.length){hist.innerHTML='<div class="dgr">Пока нет записей.</div>';return}
-    var html=starts3.slice().reverse().map(function(d){return '<div style="margin-bottom:4px">'+esc(d)+'</div>'}).join('');
+    var ps=S.cycle.periods||[];
+    if(!ps.length){hist.innerHTML='<div class="dgr">Пока нет записей.</div>';return}
+    var html=ps.slice().reverse().map(function(p,ix){
+      var label=p.start+(p.end?' — '+p.end:'');
+      return '<div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center"><span>'+esc(label)+'</span><button class="mem-del" type="button" data-del="'+ix+'">✕</button></div>';
+    }).join('');
     hist.innerHTML=html;
+    hist.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(){
+      var idx=+b.getAttribute('data-del');
+      var realIdx=(S.cycle.periods.length-1)-idx;
+      S.cycle.periods.splice(realIdx,1);
+      save();renderCycle();
+    })});
   }
 }
 if($('cycle-add'))$('cycle-add').addEventListener('click',function(){
-  var v=$('cycle-start').value;
-  if(!v){notice('Укажи дату.');return}
-  if(!S.cycle.starts.includes(v))S.cycle.starts.push(v);
-  S.cycle.starts.sort();
+  var s=$('cycle-start').value,e=$('cycle-end').value;
+  if(!s){notice('Укажи начало.');return}
+  if(e&&e<s){notice('Конец не может быть раньше начала.');return}
+  S.cycle.periods.push({start:s,end:e||''});
+  S.cycle.periods.sort(function(a,b){return a.start<b.start?-1:1});
+  // автоподсчёт длины цикла по последним двум периодам
+  if(S.cycle.periods.length>=2){
+    var p1=new Date(S.cycle.periods[S.cycle.periods.length-2].start+'T00:00:00');
+    var p2=new Date(S.cycle.periods[S.cycle.periods.length-1].start+'T00:00:00');
+    var diff=Math.round((p2-p1)/86400000);
+    if(diff>=20&&diff<=40)S.cycle.length=diff;
+  }
   save();renderCycle();
+  $('cycle-start').value='';$('cycle-end').value='';
 });
 if($('cycle-save-len'))$('cycle-save-len').addEventListener('click',function(){
   var v=parseInt($('cycle-len').value,10);
@@ -993,8 +1013,7 @@ if($('cycle-save-len'))$('cycle-save-len').addEventListener('click',function(){
 });
 if($('cycle-advice'))$('cycle-advice').addEventListener('click',async function(){
   var out=$('cycle-advice-out'),btn=this;
-  var starts=S.cycle.starts||[];
-  var last=starts.length?starts[starts.length-1]:null;
+  var last=cycleLastStart();
   var phase=last?cyclePhaseDays(last):null;
   var ph=phase?phase.name:'неизвестна';
   btn.disabled=true;out.className='magic-out';out.textContent='Думает…';
@@ -1946,9 +1965,8 @@ function contextPrompt(lastUser){
   }catch(e){}
   try{
     var cyc=S.cycle||{};
-    var cstarts=cyc.starts||[];
-    if(cstarts.length){
-      var clast=cstarts[cstarts.length-1];
+    var clast=cycleLastStart();
+    if(clast){
       var cph=cyclePhaseDays(clast);
       if(cph)parts.push('Фаза её цикла сегодня: день '+cph.day+' — '+cph.name+'. Учитывай это в советах (мягко, без навязчивости).');
     }
