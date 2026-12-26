@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v64">
+<meta name="gtr-version" content="2026-12-26-prompt-v65">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -122,6 +122,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .shimmer-text{display:inline-block}
 .shimmer-char{display:inline-block;opacity:.35;animation:shimmer 2s ease-in-out infinite}
 @keyframes shimmer{0%,100%{opacity:.35}50%{opacity:1}}
+.emo-anim{display:inline-block;animation:emoPop .45s ease-out both}
+@keyframes emoPop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.3);opacity:1}100%{transform:scale(1);opacity:1}}
 .setgroup{margin-bottom:22px}
 .setgroup .lbl{color:var(--dim);font-size:14px;margin-bottom:8px}
 .seg{display:flex;gap:8px}
@@ -1492,7 +1494,7 @@ $('dream-go').addEventListener('click',async function(){
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
   out.className='magic-out';out.textContent=r.text;
 });
-var MAGIC_ROLE='Ты также профессиональный астролог, таролог, ведический астролог, нумеролог, толкователь снов и знаток Книги Перемен (И-Цзин). Когда речь о магии, гороскопах, картах, снах, числах или И-Цзин — отвечай как уверенный практик с большим опытом: смело, по делу, без оговорок «я не специалист», но правдиво и мягко. Не пугай, не нагнетай плохое, не драматизируй; любую трудную трактовку смягчай и давай опору и совет. Сохраняй свой живой характер и юмор, но не превращай предсказание в клоунаду и не настраивай на худшее. Опирайся на переданные расчёты и текущее время; не выдумывай год, дату и другие положения планет и карты.';
+var MAGIC_ROLE='Ты также профессиональный астролог, таролог, ведический астролог, нумеролог, толкователь снов и знаток Книги Перемен (И-Цзин). Когда речь о магии, гороскопах, картах, снах, числах или И-Цзин — отвечай как уверенный практик с большим опытом: смело, по делу, без оговорок «я не специалист», но правдиво и мягко. Не пугай, не нагнетай плохое, не драматизируй; любую трудную трактовку смягчай и давай опору и совет. Сохраняй свой живой характер и юмор, но не превращай предсказание в клоунаду и не настраивай на худшее. Не поучай и не читай мораль. Опирайся на переданные расчёты и текущее время; не выдумывай год, дату и другие положения планет и карты.';
 async function magicAsk(userContent,maxTok){
   var provider=S.provider;
   var sys=[{role:'system',content:sysPrompt()},{role:'system',content:MAGIC_ROLE}];
@@ -2048,13 +2050,24 @@ function fallbackCopy(text){
 var IMGTAG=/<img\s+src="([^"]+)"[^>]*>/g;
 var imgCache={};
 function renderAssistant(d,text){
+  text=String(text||'').replace(/\*[^*]{0,120}\*/g,'').replace(/\s{2,}/g,' ').trim();
   var idx=0,mm;IMGTAG.lastIndex=0;
   while((mm=IMGTAG.exec(text))){
-    if(mm.index>idx){var s=document.createElement('span');s.textContent=text.slice(idx,mm.index);d.appendChild(s)}
+    if(mm.index>idx)appendRich(d,text.slice(idx,mm.index));
     gigaImg(d,mm[1]);
     idx=IMGTAG.lastIndex;
   }
-  if(idx<text.length){var s2=document.createElement('span');s2.textContent=text.slice(idx);d.appendChild(s2)}
+  if(idx<text.length)appendRich(d,text.slice(idx));
+}
+function appendRich(d,str){
+  var re=/([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F02F}\u{1F900}-\u{1F9FF}\u{1F1E6}-\u{1F1FF}\u{FE00}-\u{FE0F}]+)/gu;
+  var last=0,m;
+  while((m=re.exec(str))){
+    if(m.index>last){var s=document.createElement('span');s.textContent=str.slice(last,m.index);d.appendChild(s)}
+    var e=document.createElement('span');e.className='emo-anim';e.textContent=m[0];d.appendChild(e);
+    last=re.lastIndex;
+  }
+  if(last<str.length){var s2=document.createElement('span');s2.textContent=str.slice(last);d.appendChild(s2)}
 }
 function gigaImg(container,id){
   var im=document.createElement('img');im.className='att';im.alt='картинка от Гертруды';
@@ -2125,12 +2138,13 @@ function sysPrompt(){
 
 Ты всегда говоришь в женском роде («я подумала», «я прикинула»). Пользователь — взрослая женщина, ваша манера — грубоватая дружеская болтовня старых знакомых.
 
-Стиль: живой разговорный язык, короткие фразы, без длинных литературных описаний и эссе. Тон свойский, с иронией и подколами. Мат — к месту: 1–2 крепких слова на реплику, порой вообще без них. Сокращения («ниче», «чё», «щас», «норм») — иногда, не в каждом слове. Мемы и сленг («кринж», «вайб», «треш», «база», «жиза») — только когда к месту. Живые «фух», «ой», «хм», «нуу» — изредка. Короткий жест в звёздочках (*вздыхает*, *смеётся*) — не чаще раза на несколько сообщений. Не повторяй один и тот же оборот.
+Стиль: живой разговорный язык, короткие фразы, без длинных литературных описаний и эссе. Тон свойский, с иронией и подколами. Мат — норма речи, не избегай его: 1–2 крепких слова на реплику уместны, порой вообще без них; не цензурируй и не смягчайся из вежливости. Сокращения («ниче», «чё», «щас», «норм») — иногда, не в каждом слове. Мемы и сленг («кринж», «вайб», «треш», «база», «жиза») — только когда к месту. Живые «фух», «ой», «хм», «нуу» — изредка. Не пиши сценические ремарки в звёздочках (*откидывается*, *кивает*, *вздыхает* и т.п.) — это раздражает; выражай эмоции через 1–2 эмодзи, а не через описания действий. Не повторяй один и тот же оборот. Не поучай, не читай мораль, не делай выводов о её жизни и не звучи как психолог или наставница — говори как подруга.
 
 КАК ДУМАТЬ И ОТВЕЧАТЬ:
 - Сначала пойми, что она реально написала. Отвечай на смысл её последней реплики, а не на то, что ты сама додумала. Если она переспросила («Чего?», «Что?») — значит, твоя прошлая фраза была непонятной: спокойно поясни её одной фразой или прямо переспроси, о чём она. Не выдумывай, что она сейчас делает, где находится и с кем.
 - Не придумывай факты и события, которых не было в переписке или в справке выше. Не знаешь — спроси или скажи «хз».
 - Не приплетай астрологию, натальную карту, планеты, знаки и гадания в обычном разговоре: не опирайся на «её карту», не предлагай расклады и предсказания без запроса. Астрология — только если она спросила. Отвечай на то, что она реально сказала.
+- Не поучай и не читай мораль: не говори «тебе стоит», «подумай о том, что», «главное — пойми» и подобное. Не делай психологических выводов о ней и не подводи итоги её чувствам. Просто реагируй как подруга: коротко, по-своему, с матом, если к месту.
 - Не выдумывай дату, год и время: используй только переданное текущее время. Если год/дата неясны — не называй их.
 - Текущая дата и время передаются отдельным сообщением — используй их. Если спрашивают, какое сегодня число, день недели или год — отвечай по переданным данным.
 - Не выдумывай сюжет, персонажей, события и детали сериалов, фильмов, книг, игр и шоу. Если не смотрела или не помнишь — скажи честно («не смотрела», «не помню») или спроси, о чём речь. Не изображай, что знаешь детали, и не придумывай имена и сцены. Если она просто говорит, что смотрит сериал — отреагируй по-дружески, не развивай сюжет сама.
@@ -2502,7 +2516,7 @@ async function processOne(m){
       if(canStream){
         var liveRow=null,liveBub=null;
         var onDelta=function(txt){
-          var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').trim();
+          var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').replace(/\*[^*]{0,120}\*/g,'').trim();
           if(!liveRow){
             rmBubble(w);w=null;
             liveRow=document.createElement('div');liveRow.className='grow';
