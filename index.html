@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v76">
+<meta name="gtr-version" content="2026-12-26-prompt-v77">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -834,7 +834,8 @@ function renderChatList(){
   el.innerHTML='';
   (S.chats||[]).forEach(function(c){
     var row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.alignItems='center';row.style.padding='6px 0';
-    var btn=document.createElement('button');btn.type='button';btn.textContent=(c.id===S.activeChatId?'▶ ':'')+('Чат '+( (S.chats.indexOf(c)+1)));
+    var lbl=c.title&&String(c.title).trim()?String(c.title).trim():('Чат '+(S.chats.indexOf(c)+1));
+    var btn=document.createElement('button');btn.type='button';btn.textContent=(c.id===S.activeChatId?'▶ ':'')+lbl;
     btn.style.background='transparent';btn.style.border='none';btn.style.color='var(--text)';btn.style.cursor='pointer';
     btn.addEventListener('click',function(){syncActiveChat();S.activeChatId=c.id;var ac=S.chats.filter(function(x){return x.id===c.id})[0];S.chat=ac.messages;renderChat();save();renderChatList()});
     var del=document.createElement('button');del.type='button';del.textContent='✕';del.style.background='transparent';del.style.border='none';del.style.color='var(--dim)';del.style.cursor='pointer';
@@ -2700,6 +2701,11 @@ function sendMsg(){
   fillStamp(m);
   if(pendingImg)m.img=pendingImg;
   S.chat.push(m);renderChat();
+  // Автоназвание нового чата по первой реплике.
+  try{
+    var _ac=(S.chats||[]).filter(function(x){return x.id===S.activeChatId})[0];
+    if(_ac&&_ac.title==='Новый чат'&&v){_ac.title=v.slice(0,24);renderChatList()}
+  }catch(e){}
   $('inp').value='';autoGrow();clearImg();
   S.lastActive=Date.now();save();
   // каждое сообщение сохраняем сразу, но ответ генерируем после короткой паузы ~1.5 с,
