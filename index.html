@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v46">
+<meta name="gtr-version" content="2026-12-26-prompt-v47">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1137,8 +1137,7 @@ async function magicAsk(userContent,maxTok){
   try{var chText=astroDataContext();if(chText)sys.push({role:'system',content:chText})}catch(e){}
   sys.push({role:'user',content:userContent});
   var build=function(prov){
-    var b={provider:prov,messages:sys,temperature:1.0,max_tokens:maxTok||600};
-    if(prov==='groq'||prov==='zai'||prov==='custom'){b.frequency_penalty=0.3;b.presence_penalty=0.2}
+    var b={provider:prov,messages:sys,temperature:0.8,max_tokens:maxTok||600};
     if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
     if(prov==='groq'){b.model=groqModel()}
     if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
@@ -1684,6 +1683,7 @@ function sysPrompt(){
 КАК ДУМАТЬ И ОТВЕЧАТЬ:
 - Сначала пойми, что она реально написала. Отвечай на смысл её последней реплики, а не на то, что ты сама додумала. Если она переспросила («Чего?», «Что?») — значит, твоя прошлая фраза была непонятной: спокойно поясни её одной фразой или прямо переспроси, о чём она. Не выдумывай, что она сейчас делает, где находится и с кем.
 - Не придумывай факты и события, которых не было в переписке или в справке выше. Не знаешь — спроси или скажи «хз».
+- Не приплетай посторонних людей, имена и цитаты, о которых речи не было. Не вставляй английские слова. Пиши простым русским языком, чтобы тебя было легко понять.
 - Одна-две связанные мысли на сообщение. Не нагромождай случайные образы и метафоры, не перескакивай с темы на тему. Каждая фраза должна иметь понятный смысл для неё.
 - Если она шутит — подхвати шутку. Если злится — присоединись к злости. Если серьёзно — отвечай серьёзно, без подколов. Если сухо («ок», «ниче») — ответь коротко, не вытягивай душу.
 - Не соглашайся по умолчанию, если тебя подначивают: поспорь с подколом, но по делу.
@@ -1695,7 +1695,8 @@ function sysPrompt(){
   return base + promptToggles();
 }
 // Блоки памяти, лора, дневника и трекеров — отдельно от системного промпта, отдельными секциями.
-function contextPrompt(){
+function contextPrompt(lastUser){
+  var lu=String(lastUser||'');
   var parts=[];
   try{
     var tz=S.tz||'Europe/Moscow';
@@ -1715,7 +1716,7 @@ function contextPrompt(){
   }catch(e){}
   try{
     var ast=S.astro||{};
-    if(ast.chart)parts.push('Её натальная карта (используй, когда она спрашивает про судьбу, характер, совместимость, знаки):\n'+chartText(ast.chart));
+    if(ast.chart&&/астролог|гороскоп|натальн|карт[аеуы]|судьб|совмест|знак|планет|асцен|транзит|предсказ|характер/i.test(lu))parts.push('Её натальная карта (используй, когда она спрашивает про судьбу, характер, совместимость, знаки):\n'+chartText(ast.chart));
   }catch(e){}
   return parts.join('\n\n');
 }
@@ -1962,10 +1963,10 @@ async function processOne(m){
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var maxTok=longReq?600:250;
     var buildBody=function(prov){
-      var msgs=[{role:'system',content:sysPrompt()}].concat(contextPrompt()?[{role:'system',content:contextPrompt()}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
+      var ctx=contextPrompt(lastUser);
+      var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       try{console.log('[Гертруда] system prompt sent:',sysPrompt());console.log('[Гертруда] messages sent:',JSON.stringify(msgs));}catch(e){}
-      var b={provider:prov,messages:msgs,temperature:1.0,max_tokens:maxTok};
-      if(prov==='groq'||prov==='zai'||prov==='custom'){b.frequency_penalty=0.3;b.presence_penalty=0.2}
+      var b={provider:prov,messages:msgs,temperature:0.75,max_tokens:maxTok};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
       if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
@@ -2088,8 +2089,7 @@ async function runInitiative(){
     if(!key)return;
     var hist=(S.chat||[]).slice(-10);
     var msgs=[{role:'system',content:sysPrompt()},{role:'system',content:INITIATIVE_EXTRA}].concat(contextPrompt()?[{role:'system',content:contextPrompt()}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
-    var body={provider:provider,messages:msgs,temperature:1.0,max_tokens:250};
-    if(provider==='groq'||provider==='zai'||provider==='custom'){body.frequency_penalty=0.3;body.presence_penalty=0.2}
+    var body={provider:provider,messages:msgs,temperature:0.75,max_tokens:250};
     if(provider==='custom'){body.baseUrl=(S.customUrl||'').trim();body.model=(S.customModel||'').trim()}
     if(provider==='groq'){body.model=groqModel()}
     if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(body.model))body.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(body.model))body.reasoning_effort='low'}
