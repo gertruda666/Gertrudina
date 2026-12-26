@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v59">
+<meta name="gtr-version" content="2026-12-26-prompt-v60">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -196,8 +196,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
   <div id="store-warn" class="storewarn" hidden></div>
   <main id="main">
     <section id="tab-chat">
-      <div class="chat-toolbar" style="padding:8px 16px 0"><button id="new-chat-btn" class="btn-new-chat" type="button">Новый чат</button></div>
-      <div style="padding:0 16px 8px"><input id="chat-search" placeholder="Поиск по истории…"><div id="chat-search-results" class="magic-out" style="margin-top:6px;display:none"></div></div>
+      <div class="chat-toolbar" style="padding:8px 16px 0;display:flex;gap:8px;align-items:center"><button id="new-chat-btn" class="btn-new-chat" type="button">Новый чат</button><input id="chat-search" placeholder="Поиск…" style="flex:1;min-width:0;font-size:13px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)"></div>
+      <div style="padding:0 16px 8px"><div id="chat-search-results" class="magic-out" style="margin-top:6px;display:none"></div></div>
       <div id="msgs"></div>
       <div class="composer">
         <div id="imgprev" class="imgprev" hidden>
