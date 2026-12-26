@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v88">
+<meta name="gtr-version" content="2026-12-26-prompt-v89">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -2555,9 +2555,12 @@ async function extractAutoMemory(userText,replyText){
       var k=norm(f);
       if(!k||have[k])return;
       // Факт должен опираться на слова из реплики пользователя; иначе это домысел.
-      var fw=k.split(' ').filter(function(w){return w.length>=4});
-      var un=norm(userText);
-      if(fw.length&&!fw.some(function(w){return un.indexOf(w)>=0}))return;
+      // Сравниваем с учётом падежей: совпадение по первым 4 символам или подстрока.
+      var fw=k.split(' ').filter(function(w){return w.length>=3});
+      var unWords=norm(userText).split(' ').filter(function(w){return w.length>=3});
+      if(fw.length&&unWords.length&&!fw.some(function(w){
+        return unWords.some(function(u){return u.indexOf(w)>=0||w.indexOf(u)>=0||u.slice(0,4)===w.slice(0,4)});
+      }))return;
       have[k]=1;
       S.memory.unshift(f);added++;
     });
