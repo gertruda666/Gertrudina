@@ -156,6 +156,7 @@ async function gigaFile(auth, fileId) {
 // ---------- Groq (OpenAI-compatible, free tier) ----------
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
+const GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
 function squashImages(messages) {
   return (messages || []).map(msg => {
     if (!Array.isArray(msg.content)) return msg;
@@ -168,12 +169,14 @@ function squashImages(messages) {
   });
 }
 async function callGroq(key, data) {
-  // Модель Groq по умолчанию — openai/gpt-oss-120b (>=30B). Клиент может передать data.model для переопределения в своей сессии.
-  const model = (data.model && String(data.model).trim()) || GROQ_MODEL;
+  const hasImg = Array.isArray(data.messages) && data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
+  // Для скринов используем vision-модель Groq и не сжимаем картинки в текст.
+  const model = hasImg ? GROQ_VISION_MODEL : ((data.model && String(data.model).trim()) || GROQ_MODEL);
   const wantsStream = !!data.stream;
-  const groqBody = { model, messages: squashImages(data.messages), temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream };
-  if (Array.isArray(data.tools)) groqBody.tools = data.tools;
-  if (data.tool_choice != null) groqBody.tool_choice = data.tool_choice;
+  const msgs = hasImg ? (data.messages || []) : squashImages(data.messages);
+  const groqBody = { model, messages: msgs, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream };
+  if (Array.isArray(data.tools) && !hasImg) groqBody.tools = data.tools;
+  if (data.tool_choice != null && !hasImg) groqBody.tool_choice = data.tool_choice;
   if (data.frequency_penalty != null) groqBody.frequency_penalty = data.frequency_penalty;
   if (data.presence_penalty != null) groqBody.presence_penalty = data.presence_penalty;
   let r;
