@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v92">
+<meta name="gtr-version" content="2026-12-26-prompt-v93">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -2858,6 +2858,7 @@ function checkReminders(){
 }
 setInterval(function(){runInitiative();checkReminders()},60*1000);
 async function sendMsg(){
+  try{
   var v=$('inp').value.trim();
   if(!v&&!pendingImg)return;
   if(S.voiceMode){speechCancel();unlockSpeech();}
@@ -2865,7 +2866,10 @@ async function sendMsg(){
   if(pendingImg){
     try{
       if(window.Tesseract){
-        var r=await Tesseract.recognize(pendingImg,'rus+eng');
+        var r=await Promise.race([
+          Tesseract.recognize(pendingImg,'rus+eng'),
+          new Promise(function(_,rej){setTimeout(function(){rej(new Error('ocr timeout'))},3000)})
+        ]);
         ocrText=(r&&r.data&&r.data.text?r.data.text:'').trim();
       }
     }catch(e){ocrText=''}
@@ -2891,6 +2895,7 @@ async function sendMsg(){
   batchPending.push(m);
   scheduleBatch();
   setTimeout(save,0);
+  }catch(e){try{alert('Ошибка отправки: '+ (e&&e.message?e.message:e))}catch(_){}}
 }
 $('send').addEventListener('click',function(){if(S.voiceMode)unlockSpeech();sendMsg()});
 function autoGrow(){var i=$('inp');if(!i)return;i.style.height='auto';i.style.height=Math.min(i.scrollHeight,120)+'px'}
