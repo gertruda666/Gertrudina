@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v44">
+<meta name="gtr-version" content="2026-12-26-prompt-v45">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1722,8 +1722,8 @@ function contextPrompt(){
     var now=new Date();
     parts.push('Текущее местное время: '+now.toLocaleString('ru-RU',{timeZone:tz})+' ('+tz+')');
   }catch(e){}
-  if(S.memory.length)parts.push('Память о ней:\n'+S.memory.slice(-5).map(function(m){return '- '+m}).join('\n'));
-  if(S.lore.length)parts.push('Лор о жизни хозяйки:\n'+S.lore.slice(-5).map(function(m){return '- '+m}).join('\n'));
+  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ):\n'+S.memory.slice(-5).map(function(m){return '- '+m}).join('\n'));
+  if(S.lore.length)parts.push('Лор о жизни хозяйки — это СПРАВКА, а не тема для разговора:\n'+S.lore.slice(-5).map(function(m){return '- '+m}).join('\n')+'\nПравила работы с лором: не поднимай темы из лора сама, не спрашивай «как там …» про людей, животных и вещи из лора, не вставляй их в ответ ради красного словца. Используй лор, только если она сама про это спросила или написала, и только к месту. Не пересказывай лор и не показывай, что помнишь каждый пункт. Не уверена, уместно ли — молчи про него.');
   try{
     var ml=S.moodLog||{},today=new Date(),ms=[];
     for(var mi=13;mi>=0;mi--){
