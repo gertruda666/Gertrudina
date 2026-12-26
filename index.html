@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v62">
+<meta name="gtr-version" content="2026-12-26-prompt-v63">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -152,6 +152,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .ver-badge{font-size:11px;color:var(--dim,#888);background:rgba(0,0,0,.07);padding:2px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;font-weight:400}
 .magic-out{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.45;word-break:break-word}
 .magic-out:empty{display:none}
+.magic-out.mg-collapsed{max-height:5em;overflow:hidden;position:relative;cursor:pointer}
+.magic-out.mg-collapsed::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1.6em;background:linear-gradient(transparent,var(--card))}
 .magic-out.err{color:var(--err)}
 .astro-wrap{display:flex;flex-direction:column;align-items:center;margin-top:12px}
 .astro-svg{color:var(--text);max-width:320px;width:100%;height:auto}
@@ -300,11 +302,13 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div id="astro-list" class="astro-list"></div>
         <button id="astro-describe" class="btn" type="button" style="margin-top:10px">Описать карту и дома</button>
         <div id="astro-desc" class="magic-out"></div>
+        <div class="row" style="margin-top:4px"><button class="btn secondary mg-toggle" data-t="astro-desc" type="button">Свернуть</button><button class="btn secondary mg-clear" data-t="astro-desc" type="button">Очистить</button></div>
       </div>
       <div class="setgroup">
         <div class="lbl">Предсказание на день</div>
         <button id="astro-day" class="btn" type="button">Получить предсказание</button>
         <div id="astro-day-out" class="magic-out"></div>
+        <div class="row" style="margin-top:4px"><button class="btn secondary mg-toggle" data-t="astro-day-out" type="button">Свернуть</button><button class="btn secondary mg-clear" data-t="astro-day-out" type="button">Очистить</button></div>
         <button id="astro-day-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить в дневник</button>
         <button id="astro-week" class="btn" type="button" style="margin-top:6px">Прогноз на неделю</button>
       </div>
@@ -314,6 +318,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <button id="tarot-go" class="btn" type="button">Вытянуть 3 карты</button>
         <div id="tarot-cards" class="tarot-cards"></div>
         <div id="tarot-out" class="magic-out"></div>
+        <div class="row" style="margin-top:4px"><button class="btn secondary mg-toggle" data-t="tarot-out" type="button">Свернуть</button><button class="btn secondary mg-clear" data-t="tarot-out" type="button">Очистить</button></div>
         <button id="tarot-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить в дневник</button>
       </div>
       <div class="setgroup">
@@ -325,6 +330,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <textarea id="dream-in" placeholder="Опиши сон…"></textarea>
         <button id="dream-go" class="btn" type="button">Растолковать сон</button>
         <div id="dream-out" class="magic-out"></div>
+        <div class="row" style="margin-top:4px"><button class="btn secondary mg-toggle" data-t="dream-out" type="button">Свернуть</button><button class="btn secondary mg-clear" data-t="dream-out" type="button">Очистить</button></div>
       </div>
     </section>
     <section id="tab-set" hidden>
@@ -1927,6 +1933,25 @@ $('keys-file').addEventListener('change',function(){
   };
   rd.onerror=function(){setKeysMsg('Не получилось прочитать файл.',true)};
   rd.readAsText(f);
+});
+
+document.querySelectorAll('.mg-toggle').forEach(function(b){
+  b.addEventListener('click',function(){
+    var t=$(b.getAttribute('data-t'));
+    if(!t)return;
+    t.classList.toggle('mg-collapsed');
+    b.textContent=t.classList.contains('mg-collapsed')?'Развернуть':'Свернуть';
+  });
+});
+document.querySelectorAll('.mg-clear').forEach(function(b){
+  b.addEventListener('click',function(){
+    var t=$(b.getAttribute('data-t'));
+    if(!t)return;
+    t.textContent='';
+    t.classList.remove('mg-collapsed');
+    var tog=document.querySelector('.mg-toggle[data-t="'+b.getAttribute('data-t')+'"]');
+    if(tog)tog.textContent='Свернуть';
+  });
 });
 
 var wipeArmed=false,wipeTimer=null;
