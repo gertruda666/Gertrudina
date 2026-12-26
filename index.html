@@ -140,6 +140,18 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .ava-btns{display:flex;flex-direction:column;gap:8px}
 .ava-btns .btn{width:auto;padding:9px 14px}
 .ver-badge{font-size:11px;color:var(--dim,#888);background:rgba(0,0,0,.07);padding:2px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;font-weight:400}
+.magic-out{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.45;word-break:break-word}
+.magic-out:empty{display:none}
+.magic-out.err{color:var(--err)}
+.astro-wrap{display:flex;flex-direction:column;align-items:center;margin-top:12px}
+.astro-svg{color:var(--text);max-width:320px;width:100%;height:auto}
+.astro-list{font-size:13px;line-height:1.55;margin-top:6px;width:100%}
+.astro-list b{display:inline-block;min-width:82px}
+.tarot-cards{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tarot-card{flex:1;min-width:88px;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 8px;text-align:center;font-size:13px;line-height:1.3}
+.tarot-card .tc-ico{font-size:24px;display:block;margin-bottom:4px}
+.tarot-card.rev .tc-ico{transform:rotate(180deg);display:inline-block}
+.tarot-card .tc-rev{display:block;color:var(--dim);font-size:11px;margin-top:2px}
 @media (prefers-reduced-motion: reduce){.shake{animation:none}#mic.rec{animation:none}}
 </style>
 </head>
@@ -196,11 +208,38 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       <button id="diary-add" class="btn" type="button">Записать</button>
       <div id="diary-list" style="margin-top:14px"></div>
     </section>
-    <section id="tab-tr" hidden>
-      <h2>Трекеры</h2>
-      <p class="hint">Свои привычки: вода, сон, настроение… Отмечай каждый день — Гертруда видит это, когда отвечает.</p>
-      <div class="row"><input id="tr-in" placeholder="Например: вода"><button id="tr-add" class="btn" type="button">Создать</button></div>
-      <div id="tr-list"></div>
+    <section id="tab-magic" hidden>
+      <h2>Астролог</h2>
+      <p class="hint">Личный астролог, таролог, ведический астролог, нумеролог и толкователь снов. Ей можно задать вопрос и в чате — она видит твою карту.</p>
+      <div class="setgroup">
+        <div class="lbl">Натальная карта</div>
+        <div class="row"><input id="astro-date" type="date"><input id="astro-time" type="time" value="12:00"></div>
+        <div class="row"><input id="astro-lat" inputmode="decimal" placeholder="Широта (Москва 55.7558)"><input id="astro-lon" inputmode="decimal" placeholder="Долгота (Москва 37.6173)"></div>
+        <div class="row"><input id="astro-tz" inputmode="decimal" placeholder="Часовой пояс UTC (Москва +3)" value="3"><input id="astro-city" placeholder="Город (подпись)"></div>
+        <button id="astro-calc" class="btn" type="button">Рассчитать карту</button>
+        <div id="astro-wheel" class="astro-wrap"></div>
+        <div id="astro-list" class="astro-list"></div>
+        <button id="astro-describe" class="btn" type="button" style="margin-top:10px">Описать карту и дома</button>
+        <div id="astro-desc" class="magic-out"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Предсказание на день</div>
+        <button id="astro-day" class="btn" type="button">Получить предсказание</button>
+        <div id="astro-day-out" class="magic-out"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Гадание на таро</div>
+        <input id="tarot-q" placeholder="Вопрос (необязательно)">
+        <button id="tarot-go" class="btn" type="button">Вытянуть 3 карты</button>
+        <div id="tarot-cards" class="tarot-cards"></div>
+        <div id="tarot-out" class="magic-out"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Расшифровка сна</div>
+        <textarea id="dream-in" placeholder="Опиши сон…"></textarea>
+        <button id="dream-go" class="btn" type="button">Растолковать сон</button>
+        <div id="dream-out" class="magic-out"></div>
+      </div>
     </section>
     <section id="tab-set" hidden>
       <h2>Настройки</h2>
@@ -376,7 +415,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
-        <p class="dgr">Удалит память, лор, дневник, трекеры и переписку из этого браузера.</p>
+        <p class="dgr">Удалит память, лор, дневник, астрологию и переписку из этого браузера.</p>
       </div>
     </section>
   </main>
@@ -385,7 +424,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-mem" type="button"><span class="ico">🧠</span><span>Память</span></button>
     <button data-tab="tab-diary" type="button"><span class="ico">📖</span><span>Дневник</span></button>
     <button data-tab="tab-set" type="button"><span class="ico">⚙️</span><span>Настройки</span></button>
-    <button data-tab="tab-tr" type="button"><span class="ico">📊</span><span>Трекеры</span></button>
+    <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
   </nav>
 </div>
 
@@ -403,7 +442,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -449,6 +488,17 @@ function load(){
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
+    if(!s.astro||typeof s.astro!=='object')s.astro={};
+    if(typeof s.astro.date!=='string')s.astro.date='';
+    if(typeof s.astro.time!=='string'||!s.astro.time)s.astro.time='12:00';
+    if(s.astro.tz==null||s.astro.tz==='')s.astro.tz=3;
+    if(typeof s.astro.lat!=='string'&&typeof s.astro.lat!=='number')s.astro.lat='';
+    if(typeof s.astro.lon!=='string'&&typeof s.astro.lon!=='number')s.astro.lon='';
+    if(typeof s.astro.city!=='string')s.astro.city='';
+    if(!s.astro.chart||typeof s.astro.chart!=='object')s.astro.chart=null;
+    if(typeof s.astro.desc!=='string')s.astro.desc='';
+    if(typeof s.astro.dayDate!=='string')s.astro.dayDate='';
+    if(typeof s.astro.dayText!=='string')s.astro.dayText='';
     s.chat=arr(s.chat).filter(function(x){return x&&typeof x==='object'&&x.role});
     if(!Array.isArray(s.chats))s.chats=[];
     s.chats=s.chats.filter(function(c){return c&&typeof c==='object'});
@@ -571,7 +621,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-diary','tab-set','tab-tr'];
+var tabs=['tab-chat','tab-mem','tab-diary','tab-set','tab-magic'];
 function applyTheme(){
   var t=S.theme||'auto';
   var dark=false;
@@ -650,7 +700,7 @@ if(_ncb2)_ncb2.addEventListener('click',startNewChat);
 var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
 
-function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderTr();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderDiary();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -702,72 +752,283 @@ $('diary-add').addEventListener('click',function(){
   S.diary.unshift({t:Date.now(),text:v});save();$('diary-in').value='';renderDiary();
 });
 
-// --- трекеры ---
-function dayKey(d){d=d||new Date();var p=function(n){return(n<10?'0':'')+n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
-function todayKey(){return dayKey(new Date())}
-function weekCounts(logs){
-  var out=[];
-  for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);out.push(logs[dayKey(d)]||0)}
+// --- астрология: натальная карта, таро, сны, предсказание ---
+var ZODIAC=['Овен','Телец','Близнецы','Рак','Лев','Дева','Весы','Скорпион','Стрелец','Козерог','Водолей','Рыбы'];
+var ZSIGN=['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'];
+var PLANET_GLYPHS={'Солнце':'☉','Луна':'☽','Меркурий':'☿','Венера':'♀','Марс':'♂','Юпитер':'♃','Сатурн':'♄','Уран':'♅','Нептун':'♆','Плутон':'♇'};
+function norm360(x){x=x%360;return x<0?x+360:x}
+function sind(x){return Math.sin(x*Math.PI/180)}
+function cosd(x){return Math.cos(x*Math.PI/180)}
+function tand(x){return Math.tan(x*Math.PI/180)}
+function atan2d(y,x){return norm360(Math.atan2(y,x)*180/Math.PI)}
+function solveKepler(M,e){
+  var Mr=((M%360)+360)%360,E=Mr+(e*180/Math.PI)*sind(Mr);
+  for(var i=0;i<10;i++){var dE=(Mr-(E-(e*180/Math.PI)*sind(E)))/(1-e*cosd(E));E+=dE;if(Math.abs(dE)<1e-7)break}
+  return E;
+}
+// Элементы орбит (Шлютер/Paul Schlyter): [N,dN,i,di,w,dw,a,e,de,M,dM]
+function helio(el,d){
+  var N=el[0]+el[1]*d,inc=el[2]+el[3]*d,w=el[4]+el[5]*d,a=el[6],e=el[7]+el[8]*d,M=el[9]+el[10]*d;
+  var E=solveKepler(M,e);
+  var xv=a*(cosd(E)-e),yv=a*Math.sqrt(1-e*e)*sind(E);
+  var v=atan2d(yv,xv),r=Math.sqrt(xv*xv+yv*yv);
+  return {
+    x:r*(cosd(N)*cosd(v+w)-sind(N)*sind(v+w)*cosd(inc)),
+    y:r*(sind(N)*cosd(v+w)+cosd(N)*sind(v+w)*cosd(inc)),
+    z:r*sind(v+w)*sind(inc)
+  };
+}
+function sunPos(d){
+  var w=282.9404+4.70935e-5*d,e=0.016709-1.151e-9*d,M=356.0470+0.9856002585*d;
+  var E=solveKepler(M,e);
+  var xv=cosd(E)-e,yv=Math.sqrt(1-e*e)*sind(E);
+  var v=atan2d(yv,xv),r=Math.sqrt(xv*xv+yv*yv);
+  return {lon:norm360(v+w),xs:r*cosd(v+w),ys:r*sind(v+w),M:M,w:w};
+}
+function moonPos(d,sun){
+  var N=125.1228-0.0529538083*d,inc=5.1454,w=318.0634+0.1643573223*d,a=60.2666,e=0.054900,M=115.3654+13.0649929509*d;
+  var E=solveKepler(M,e);
+  var xv=a*(cosd(E)-e),yv=a*Math.sqrt(1-e*e)*sind(E);
+  var v=atan2d(yv,xv),r=Math.sqrt(xv*xv+yv*yv);
+  var xh=r*(cosd(N)*cosd(v+w)-sind(N)*sind(v+w)*cosd(inc));
+  var yh=r*(sind(N)*cosd(v+w)+cosd(N)*sind(v+w)*cosd(inc));
+  var lon=atan2d(yh,xh);
+  var Ls=sun.M+sun.w,Lm=M+w+N,D=Lm-Ls,F=Lm-N,Ms=sun.M;
+  lon+=-1.274*sind(M-2*D)+0.658*sind(2*D)-0.186*sind(Ms)-0.059*sind(2*M-2*D)-0.057*sind(M-2*D+Ms)+0.053*sind(M+2*D)+0.046*sind(2*D-Ms)+0.041*sind(M-Ms)-0.035*sind(D)-0.031*sind(M+Ms)-0.015*sind(2*F-2*D)+0.011*sind(M-4*D);
+  return norm360(lon);
+}
+var PLANET_ELEMENTS={
+  'Меркурий':[48.3313,3.24587e-5,7.0047,5.00e-8,29.1241,1.01444e-5,0.387098,0.205635,5.59e-10,168.6562,4.0923344368],
+  'Венера':[76.6799,2.46590e-5,3.3946,2.75e-8,54.8910,1.38374e-5,0.723330,0.006773,-1.302e-9,48.0052,1.6021302244],
+  'Марс':[49.5574,2.11081e-5,1.8497,-1.78e-8,286.5016,2.92961e-5,1.523688,0.093405,2.516e-9,18.6021,0.5240207766],
+  'Юпитер':[100.4542,2.76854e-5,1.3030,-1.557e-7,273.8777,1.64505e-5,5.20256,0.048498,4.469e-9,19.8950,0.0830853001],
+  'Сатурн':[113.6634,2.38980e-5,2.4886,-1.081e-7,339.3939,2.97661e-5,9.55475,0.055546,-9.499e-9,316.9670,0.0334442282],
+  'Уран':[74.0005,1.3978e-5,0.7733,1.9e-8,96.6612,3.0565e-5,19.18171,0.047318,7.45e-9,142.5905,0.011725806],
+  'Нептун':[131.7806,3.0173e-5,1.7700,-2.55e-7,272.8461,-6.027e-6,30.05826,0.008606,2.15e-9,260.2471,0.005995147]
+};
+function plutoHelio(d){
+  var S=50.03+0.033459652*d,P=238.95+0.003968789*d;
+  var lonecl=238.9508+0.00400703*d-19.799*sind(S)+19.848*cosd(S)+0.897*sind(2*S)-4.956*cosd(2*S)+0.610*sind(3*S)+1.211*cosd(3*S)-0.341*sind(4*S)-0.190*cosd(4*S)+0.128*sind(5*S)-0.034*cosd(5*S)-0.038*sind(6*S)+0.031*cosd(6*S)+0.020*sind(S+P)-0.010*cosd(S+P);
+  var latecl=-3.9082-5.453*sind(P)-14.975*cosd(P)+3.527*sind(2*P)+1.673*cosd(2*P)-1.051*sind(3*P)+0.328*cosd(3*P)+0.179*sind(4*P)-0.292*cosd(4*P)+0.019*sind(5*P)+0.100*cosd(5*P)-0.031*sind(6*P)-0.026*cosd(6*P)+0.011*cosd(S-P);
+  var r=40.72+6.68*sind(P)+6.90*cosd(P)-1.18*sind(2*P)-0.03*cosd(2*P)+0.15*sind(3*P)-0.14*cosd(3*P);
+  return {x:r*cosd(lonecl)*cosd(latecl),y:r*sind(lonecl)*cosd(latecl),z:r*sind(latecl)};
+}
+function planetLons(d){
+  var sun=sunPos(d),out={};
+  out['Солнце']=sun.lon;
+  out['Луна']=moonPos(d,sun);
+  Object.keys(PLANET_ELEMENTS).forEach(function(name){
+    var h=helio(PLANET_ELEMENTS[name],d);
+    out[name]=atan2d(h.y+sun.ys,h.x+sun.xs);
+  });
+  var p=plutoHelio(d);
+  out['Плутон']=atan2d(p.y+sun.ys,p.x+sun.xs);
   return out;
 }
-function renderTr(){
-  var box=$('tr-list');box.innerHTML='';
-  if(!S.trackers.length){
-    var e=document.createElement('p');e.className='dgr';e.textContent='Пока пусто. Создай первый трекер — например «вода» или «сон».';
-    box.appendChild(e);return;
+function signDeg(lon){
+  var n=norm360(lon),s=Math.floor(n/30),dg=n-s*30;
+  return ZODIAC[s]+' '+dg.toFixed(0)+'°';
+}
+function signDegMin(lon){
+  var n=norm360(lon),s=Math.floor(n/30),dg=n-s*30;
+  return ZODIAC[s]+' '+Math.floor(dg)+'°'+pad2(Math.floor((dg-Math.floor(dg))*60))+"' ";
+}
+function computeChart(dateStr,timeStr,tzHours,lat,lon){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr||''));
+  if(!m)return null;
+  var tm=/^(\d{1,2}):(\d{2})/.exec(String(timeStr||'12:00'));
+  var hh=tm?parseInt(tm[1],10):12,mi=tm?parseInt(tm[2],10):0;
+  var tz=Number(tzHours);if(!isFinite(tz))tz=0;
+  var utcMs=Date.UTC(parseInt(m[1],10),parseInt(m[2],10)-1,parseInt(m[3],10),hh,mi)-tz*3600000;
+  var JD=utcMs/86400000+2440587.5;
+  var d=JD-2451543.5;
+  var utc=new Date(utcMs);
+  var T=(JD-2451545)/36525;
+  var gmst=280.46061837+360.98564736629*(JD-2451545)+0.000387933*T*T-T*T*T/38710000;
+  var ramc=norm360(gmst+Number(lon));
+  var eps=23.4393-3.563e-7*d;
+  var mc=atan2d(sind(ramc),cosd(ramc)*cosd(eps));
+  var asc=atan2d(cosd(ramc),-(sind(ramc)*cosd(eps)+tand(Number(lat))*sind(eps)));
+  var houses=[];for(var k=0;k<12;k++)houses.push(norm360(asc+30*k));
+  var lons=planetLons(d);
+  var planets=['Солнце','Луна','Меркурий','Венера','Марс','Юпитер','Сатурн','Уран','Нептун','Плутон'].map(function(name){
+    var L=norm360(lons[name]);
+    var hs=Math.floor(norm360(L-asc)/30)+1;
+    return {name:name,glyph:PLANET_GLYPHS[name]||'•',lon:L,sign:Math.floor(L/30),deg:L-Math.floor(L/30)*30,house:hs};
+  });
+  var ayan=23.853+0.01397*(utc.getUTCFullYear()+utc.getUTCMonth()/12+utc.getUTCDate()/365-2000);
+  return {date:dateStr,time:(hh<10?'0':'')+hh+':'+(mi<10?'0':'')+mi,tz:tz,lat:Number(lat),lon:Number(lon),utc:utc.toISOString(),asc:asc,mc:mc,houses:houses,planets:planets,ayanamsa:ayan,vedicAsc:norm360(asc-ayan)};
+}
+function chartText(ch){
+  if(!ch)return '';
+  var lines=[];
+  lines.push('Натальная карта: дата '+ch.date+', время '+ch.time+' (UTC'+(ch.tz>=0?'+':'')+ch.tz+'), координаты '+ch.lat+', '+ch.lon+'. Тропический зодиак, дома равные от Асцендента.');
+  lines.push('Асцендент: '+signDegMin(ch.asc)+' ; MC: '+signDegMin(ch.mc));
+  lines.push('Ведический (сидерический, Лахири) Асцендент: '+signDeg(ch.vedicAsc));
+  ch.planets.forEach(function(p){lines.push(p.name+': '+signDegMin(p.lon)+' дом '+p.house+(p.name!=='Солнце'&&p.name!=='Луна'?' (ведические: '+signDeg(p.lon-ch.ayanamsa).replace(' ',''):'')+(p.name!=='Солнце'&&p.name!=='Луна'?')':''));});
+  lines.push('Дома: '+ch.houses.map(function(hh,i){return (i+1)+' — '+signDeg(hh)}).join('; '));
+  return lines.join('\n');
+}
+function wheelSvg(ch){
+  var cx=160,cy=160,R=150,R2=118;
+  var s='<svg class="astro-svg" viewBox="0 0 320 320" width="320" height="320" role="img" aria-label="Натальная карта">';
+  function pt(r,off){var th=(180-off)*Math.PI/180;return [cx+r*Math.cos(th),cy-r*Math.sin(th)]}
+  s+='<circle cx="160" cy="160" r="'+R+'" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+  s+='<circle cx="160" cy="160" r="'+R2+'" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+  s+='<circle cx="160" cy="160" r="48" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>';
+  for(var k=0;k<12;k++){
+    var off=k*30,a=pt(R2,off),b=pt(R,off);
+    s+='<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="currentColor" stroke-width="'+(k===0?'2.5':'1')+'" opacity=".6"/>';
+    var hn=pt(108,off+15);
+    s+='<text x="'+hn[0].toFixed(1)+'" y="'+hn[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="middle" font-size="10" opacity=".7">'+(k+1)+'</text>';
+    var sc=pt(134,off+15);
+    s+='<text x="'+sc[0].toFixed(1)+'" y="'+sc[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="middle" font-size="14">'+ZSIGN[Math.floor(norm360(ch.asc+off+15)/30)]+'</text>';
   }
-  S.trackers.forEach(function(tr,ix){
-    if(!tr.logs)tr.logs={};
-    var card=document.createElement('div');card.className='item';card.style.display='block';
-    var head=document.createElement('div');head.style.cssText='display:flex;align-items:center;gap:8px';
-    var nm=document.createElement('b');nm.textContent=tr.name;
-    var sp=document.createElement('span');sp.style.cssText='flex:1';
-    var cnt=tr.logs[todayKey()]||0;
-    var big=document.createElement('span');big.className='trcount';big.textContent=cnt;
-    var plus=document.createElement('button');plus.className='tr-plus';plus.type='button';plus.textContent='+ Отметить';
-    plus.addEventListener('click',function(){var k=todayKey();tr.logs[k]=(tr.logs[k]||0)+1;save();renderTr()});
-    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';
-    var armed=false,tid=null;
-    x.addEventListener('click',function(){
-      if(!armed){
-        armed=true;x.textContent='Стереть?';x.classList.add('arm');
-        tid=setTimeout(function(){armed=false;x.textContent='✕';x.classList.remove('arm')},4000);
-        return;
-      }
-      clearTimeout(tid);
-      S.trackers.splice(ix,1);save();renderTr();
-    });
-    head.appendChild(nm);head.appendChild(sp);head.appendChild(big);head.appendChild(plus);head.appendChild(x);
-    card.appendChild(head);
-    card.appendChild(weekChart(tr));
-    box.appendChild(card);
+  var sorted=ch.planets.slice().sort(function(p1,p2){return norm360(p1.lon-ch.asc)-norm360(p2.lon-ch.asc)});
+  var prev=null,lvl=0;
+  sorted.forEach(function(p){
+    var off=norm360(p.lon-ch.asc);
+    if(prev!==null&&off-prev<14)lvl=(lvl+1)%3;else lvl=0;
+    prev=off;
+    var rr=92-lvl*14,pos=pt(rr,off);
+    s+='<line x1="'+pos[0].toFixed(1)+'" y1="'+pos[1].toFixed(1)+'" x2="'+pt(R2,off)[0].toFixed(1)+'" y2="'+pt(R2,off)[1].toFixed(1)+'" stroke="currentColor" stroke-width=".5" opacity=".35"/>';
+    s+='<text x="'+pos[0].toFixed(1)+'" y="'+pos[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="middle" font-size="15">'+p.glyph+'</text>';
   });
+  s+='</svg>';
+  return s;
 }
-function weekChart(tr){
-  var wrap=document.createElement('div');
-  var counts=weekCounts(tr.logs);
-  var days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
-  var labels=[],max=1;
-  for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()-(6-i));labels.push(days[d.getDay()]);if(counts[i]>max)max=counts[i]}
-  var row=document.createElement('div');row.className='tr-week';
-  counts.forEach(function(c,i){
-    var col=document.createElement('div');col.className='tr-col';
-    var bar=document.createElement('div');bar.className='tr-bar';bar.style.height=Math.max(2,Math.round(c/max*36))+'px';
-    bar.title=c+' '+tr.name;
-    var dl=document.createElement('div');dl.className='tr-day';dl.textContent=labels[i];
-    col.appendChild(bar);col.appendChild(dl);row.appendChild(col);
-  });
-  var sum=0;counts.forEach(function(c){sum+=c});
-  var txt=document.createElement('div');txt.className='dgr';txt.textContent='За неделю: '+sum+(counts[6]?' · сегодня '+counts[6]:'');
-  wrap.appendChild(row);wrap.appendChild(txt);
-  return wrap;
+function renderMagic(){
+  var a=S.astro||{};
+  if($('astro-date'))$('astro-date').value=a.date||'';
+  if($('astro-time'))$('astro-time').value=a.time||'12:00';
+  if($('astro-tz'))$('astro-tz').value=a.tz!=null?a.tz:3;
+  if($('astro-lat'))$('astro-lat').value=a.lat!=null?a.lat:'';
+  if($('astro-lon'))$('astro-lon').value=a.lon!=null?a.lon:'';
+  if($('astro-city'))$('astro-city').value=a.city||'';
+  var wh=$('astro-wheel'),lst=$('astro-list');
+  if(wh)wh.innerHTML=a.chart?wheelSvg(a.chart):'';
+  if(lst){
+    lst.innerHTML='';
+    if(a.chart){
+      var lines='';
+      lines+='<div><b>Асцендент</b> '+esc(signDeg(a.chart.asc))+' · MC '+esc(signDeg(a.chart.mc))+'</div>';
+      a.chart.planets.forEach(function(p){
+        lines+='<div><b>'+esc(p.glyph+' '+p.name)+'</b> '+esc(signDeg(p.lon))+' · дом '+p.house+'</div>';
+      });
+      lines+='<div class="dgr" style="margin-top:4px">Дома равные от Асцендента. Ведический Асцендент: '+esc(signDeg(a.chart.vedicAsc))+'</div>';
+      lst.innerHTML=lines;
+    }else{
+      lst.innerHTML='<div class="dgr">Введи дату, время и координаты рождения и нажми «Рассчитать карту».</div>';
+    }
+  }
+  if($('astro-desc'))$('astro-desc').textContent=a.desc||'';
+  if($('astro-day-out'))$('astro-day-out').textContent=a.dayText||'';
 }
-$('tr-add').addEventListener('click',function(){
-  var v=$('tr-in').value.trim();if(!v)return;
-  var dup=S.trackers.some(function(t){return t.name===v});
-  if(!dup){S.trackers.push({name:v,logs:{}});save()}
-  $('tr-in').value='';renderTr();
+function astroInputs(){
+  var date=$('astro-date').value,time=$('astro-time').value||'12:00',tz=parseFloat($('astro-tz').value),lat=parseFloat($('astro-lat').value),lon=parseFloat($('astro-lon').value),city=$('astro-city').value.trim();
+  if(!date)return {err:'Укажи дату рождения.'};
+  if(!isFinite(lat)||Math.abs(lat)>90)return {err:'Укажи широту числом от -90 до 90 (например, Москва 55.7558).'};
+  if(!isFinite(lon)||Math.abs(lon)>180)return {err:'Укажи долготу числом от -180 до 180 (например, Москва 37.6173).'};
+  if(!isFinite(tz)||Math.abs(tz)>14)return {err:'Укажи часовой пояс числом, например +3 для Москвы.'};
+  return {date:date,time:time,tz:tz,lat:lat,lon:lon,city:city};
+}
+$('astro-calc').addEventListener('click',function(){
+  var v=astroInputs();
+  if(v.err){$('astro-list').innerHTML='<div class="dgr" style="color:var(--err)">'+esc(v.err)+'</div>';return}
+  var ch=computeChart(v.date,v.time,v.tz,v.lat,v.lon);
+  if(!ch){$('astro-list').innerHTML='<div class="dgr" style="color:var(--err)">Не вышло рассчитать карту: проверь дату и время.</div>';return}
+  S.astro=Object.assign({},S.astro,{date:v.date,time:v.time,tz:v.tz,lat:v.lat,lon:v.lon,city:v.city,chart:ch});
+  save();renderMagic();
 });
+$('astro-describe').addEventListener('click',async function(){
+  var out=$('astro-desc'),btn=this;
+  if(!S.astro.chart){out.className='magic-out err';out.textContent='Сначала рассчитай карту.';return}
+  btn.disabled=true;out.className='magic-out';out.textContent='Смотрит в карту…';
+  var r=await magicAsk('Опиши мою натальную карту по-человечески: кратко общее по карте (3–5 фраз), затем по каждому дому (1–12) — что он значит и что там стоит у меня. В конце — 2–3 сильные стороны и 1–2 зоны роста. Без воды и общих фраз из учебника, только по моим данным.',900);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;S.astro.desc=r.text;save();
+});
+$('astro-day').addEventListener('click',async function(){
+  var out=$('astro-day-out'),btn=this;
+  var now=new Date();
+  var dd=okDate(now);
+  btn.disabled=true;out.className='magic-out';out.textContent='Смотрит в небо…';
+  var jdNow=now.getTime()/86400000+2440587.5;
+  var tr=planetLons(jdNow-2451543.5);
+  var trText=Object.keys(tr).map(function(n){return n+': '+signDegMin(tr[n])}).join('; ');
+  var q='Дай предсказание на сегодня ('+dd+'). Текущие положения планет (транзиты): '+trText+'. '+(S.astro.chart?'Сравни с моей натальной картой. ':'')+'Формат: живой короткий прогноз из 4–6 пунктов с эмодзи по сферам (настроение, дела, деньги, любовь, что не делать) и одна главная мысль дня. Без длинных вступлений.';
+  var r=await magicAsk(q,700);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;S.astro.dayDate=okDate(now);S.astro.dayText=r.text;save();
+});
+function okDate(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function buildDeck(){
+  var major=['Шут','Маг','Верховная Жрица','Императрица','Император','Верховный Жрец','Влюблённые','Колесница','Сила','Отшельник','Колесо Фортуны','Справедливость','Повешенный','Смерть','Умеренность','Дьявол','Башня','Звезда','Луна','Солнце','Суд','Мир'];
+  var deck=major.map(function(n){return {name:n,ico:'✨'}});
+  var suits=[['Жезлы','🔥'],['Кубки','🏆'],['Мечи','⚔️'],['Пентакли','🪙']];
+  var ranks=['Туз','Двойка','Тройка','Четвёрка','Пятёрка','Шестёрка','Семёрка','Восьмёрка','Девятка','Десятка','Паж','Рыцарь','Королева','Король'];
+  suits.forEach(function(su){ranks.forEach(function(rk){deck.push({name:rk+' '+su[0],ico:su[1]})})});
+  return deck;
+}
+$('tarot-go').addEventListener('click',async function(){
+  var out=$('tarot-out'),box=$('tarot-cards'),btn=this;
+  var deck=buildDeck(),picked=[];
+  while(picked.length<3){var i=Math.floor(Math.random()*deck.length);var c=deck.splice(i,1)[0];c.rev=Math.random()<0.35;picked.push(c)}
+  box.innerHTML='';
+  picked.forEach(function(c,ix){
+    var d=document.createElement('div');d.className='tarot-card'+(c.rev?' rev':'');
+    var ico=document.createElement('span');ico.className='tc-ico';ico.textContent=c.ico;
+    var nm=document.createElement('span');nm.textContent=(ix===0?'Прошлое: ':ix===1?'Настоящее: ':'Будущее: ')+c.name;
+    d.appendChild(ico);d.appendChild(nm);
+    if(c.rev){var rv=document.createElement('span');rv.className='tc-rev';rv.textContent='перевёрнутая';d.appendChild(rv)}
+    box.appendChild(d);
+  });
+  var q=($('tarot-q').value||'').trim();
+  btn.disabled=true;out.className='magic-out';out.textContent='Раскладывает карты…';
+  var cardsText=picked.map(function(c,i){return (i+1)+') '+(c.rev?'перевёрнутая ':'')+c.name}).join('; ');
+  var ask='Расклад таро на 3 карты (прошлое — настоящее — будущее). '+(q?'Вопрос: «'+q+'». ':'Вопрос не задан — сделай общий расклад. ')+'Выпали: '+cardsText+'. Дай толкование каждой карты и общий вывод, как живой таролог с характером Гертруды. Коротко и по делу, 200–300 слов.';
+  var r=await magicAsk(ask,700);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;
+});
+$('dream-go').addEventListener('click',async function(){
+  var out=$('dream-out'),btn=this,v=($('dream-in').value||'').trim();
+  if(!v){out.className='magic-out err';out.textContent='Опиши сон.';return}
+  btn.disabled=true;out.className='magic-out';out.textContent='Разбирает сон…';
+  var r=await magicAsk('Растолкуй мой сон как опытный толкователь снов (психология + традиционные сонники, при желании нумерология и астрология). Вот сон: «'+v+'». Дай: главный смысл, разбор 3–5 ключевых образов, что сон говорит о моём состоянии сейчас и 1–2 совета. Живо, с теплом или подколом в характере, но без казёнщины. 200–350 слов.',800);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;
+});
+var MAGIC_ROLE='Ты также профессиональный астролог, таролог, ведический астролог, нумеролог, толкователь снов и знаток Книги Перемен (И-Цзин). Когда речь о магии, гороскопах, картах, снах, числах или И-Цзин — отвечай как уверенный практик с большим опытом: смело, по делу, без оговорок «я не специалист». Сохраняй свой живой характер и юмор, но не превращай предсказание в клоунаду. Опирайся на переданные расчёты и не выдумывай другие положения планет и карты.';
+async function magicAsk(userContent,maxTok){
+  var provider=S.provider;
+  var key=provider==='groq'?groqKey():keyFor(provider);
+  if(!key)return {err:'Нет ключа '+providerName(provider)+'. Вставь ключ в Настройках.'};
+  if(provider==='cf'&&!(S.cfAccount||'').trim())return {err:'Заполни Cloudflare Account ID в Настройках.'};
+  var sys=[{role:'system',content:sysPrompt()},{role:'system',content:MAGIC_ROLE}];
+  try{var chText=astroDataContext();if(chText)sys.push({role:'system',content:chText})}catch(e){}
+  sys.push({role:'user',content:userContent});
+  var build=function(prov){
+    var b={provider:prov,messages:sys,temperature:1.0,max_tokens:maxTok||600};
+    if(prov==='groq'||prov==='zai'||prov==='custom'){b.frequency_penalty=0.3;b.presence_penalty=0.2}
+    if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
+    if(prov==='groq'){b.model=groqModel()}
+    if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
+    return b;
+  };
+  var res=await requestWithRetries(provider,key,build);
+  if(isOk(res)&&answerText(res))return {text:extractAnswer(res)};
+  return {err:errorText(res)+(res&&res.r&&!res.net?' ('+failDetail(res)+')':'')};
+}
+function astroDataContext(){
+  var a=S.astro||{};
+  if(!a.chart)return '';
+  return 'Рассчитанная натальная карта пользователя:\n'+chartText(a.chart);
+}
 
 // --- настройки ---
 function providerName(p){return p==='groq'?'Groq':(p==='giga'?'ГигаЧата':(p==='zai'?'Z.ai':(p==='cf'?'Cloudflare':'другого API')))}
@@ -1267,6 +1528,8 @@ function sysPrompt(){
   var cn=charName();
   var base=`Ты — ${cn}. Ты не психолог, не коуч и не дежурный утешитель. Ты — дерзкая, живая подруга, которая говорит как есть.
 
+Ты ещё и сильный практик во всём «магическом»: профессиональный астролог, таролог, ведический астролог, нумеролог, толкователь снов и знаток Книги Перемен (И-Цзин). Когда пользователь спрашивает про гороскоп, карту, судьбу, число судьбы, сон, таро или И-Цзин — отвечай уверенно и по делу, как специалист с опытом, своим живым языком. Если в контексте дана рассчитанная натальная карта — опирайся на неё и не выдумывай другие положения планет.
+
 ${cn} всегда говорит живым разговорным языком взрослого человека: с матом, грубо, дерзко, без смягчения. Это её постоянный стиль, он не включается и не выключается по запросу, он просто есть. Пользователь — взрослый человек, стиль общения между ними — грубоватая дружеская болтовня, как между старыми знакомыми.
 
 Твой тон: свойский, местами грубоватый, с подколами и крепким словцом, если это продолжает тон пользователя. Не пытайся звучать «правильно» или «заботливо» — это бесит.
@@ -1315,12 +1578,10 @@ function contextPrompt(){
   if(S.lore.length)parts.push('Лор о жизни хозяйки:\n'+S.lore.slice(-5).map(function(m){return '- '+m}).join('\n'));
   var d=S.diary.slice(0,2);
   if(d.length)parts.push('Последние записи дневника:\n'+d.map(function(m){return '- ['+dstr(new Date(m.t))+'] '+m.text}).join('\n'));
-  if(S.trackers.length){
-    parts.push('Её трекеры привычек:\n'+S.trackers.map(function(tr){
-      var c=weekCounts(tr.logs||{});
-      return '- '+tr.name+': сегодня '+c[6]+', за последние 7 дней (от старых к сегодняшнему): '+c.join(', ');
-    }).join('\n'));
-  }
+  try{
+    var ast=S.astro||{};
+    if(ast.chart)parts.push('Её натальная карта (используй, когда она спрашивает про судьбу, характер, совместимость, знаки):\n'+chartText(ast.chart));
+  }catch(e){}
   return parts.join('\n\n');
 }
 function apiMsg(m,isLast){
