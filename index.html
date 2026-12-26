@@ -1178,10 +1178,42 @@ function gigaImg(container,id){
     .catch(function(){im.alt='картинка не загрузилась'});
 }
 function charName(){return (S&&S.charName)||'Гертруда'}
+var NAME_DATIVE_EX={ 'павел':'павлу','пётр':'петру','петр':'петру','лев':'льву','любовь':'любови','руфь':'руфи','юдифь':'юдифи','эсфирь':'эсфири','рахиль':'рахили','рашель':'рашели','адель':'адели','мишель':'мишели','ассоль':'ассоли','нинель':'нинели' };
+function capLike(src,res){
+  if(!src)return res;
+  var first=src.charAt(0);
+  if(first===first.toUpperCase()&&first!==first.toLowerCase())return res.charAt(0).toUpperCase()+res.slice(1);
+  return res;
+}
+function dativeWord(w,afterFirst){
+  if(!w||/[a-z]/i.test(w))return w;
+  if(!/[а-яё]/i.test(w))return w;
+  if(w.indexOf('-')>0){
+    return w.split('-').map(function(p,i){return dativeWord(p,afterFirst||i>0)}).join('-');
+  }
+  var l=w.toLowerCase();
+  if(NAME_DATIVE_EX[l])return capLike(w,NAME_DATIVE_EX[l]);
+  if(afterFirst){
+    if(/(ова|ева|ёва|ина|ына)$/.test(l))return w.slice(0,-1)+'ой';
+    if(/ая$/.test(l))return capLike(w,w.slice(0,-2)+'ой');
+    if(/(ый|ий|ой)$/.test(l))return capLike(w,w.slice(0,-2)+'ому');
+  }
+  if(/ия$/.test(l))return capLike(w,w.slice(0,-2)+'ии');
+  if(/ья$/.test(l))return capLike(w,w.slice(0,-2)+'ье');
+  if(/[ая]$/.test(l))return capLike(w,w.slice(0,-1)+'е');
+  if(/й$/.test(l))return capLike(w,w.slice(0,-1)+'ю');
+  if(/ь$/.test(l))return capLike(w,w.slice(0,-1)+'ю');
+  if(/[бвгджзклмнпрстфхцчшщ]$/.test(l))return capLike(w,w+'у');
+  return capLike(w,w);
+}
+function dativeName(raw){
+  var n=(raw||'').trim().replace(/\s+/g,' ');
+  if(!n)return 'Гертруде';
+  return n.split(' ').map(function(w,i){return dativeWord(w,i>0)}).join(' ');
+}
 function chatPlaceholder(){
   var n=(S&&S.charName||'').trim();
-  var nm=(!n||n==='Гертруда')?'Гертруде':n;
-  return 'Напиши '+nm+'…';
+  return 'Напиши '+dativeName(n)+'…';
 }
 function promptToggles(){
   ensurePers();
