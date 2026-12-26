@@ -60,6 +60,8 @@ exports.handler = async (event) => {
     if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
     if (data.reasoning_effort && /gpt-oss|qwen|glm-5|kimi/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
     if (data.chat_template_kwargs && typeof data.chat_template_kwargs === 'object') body.chat_template_kwargs = data.chat_template_kwargs;
+    if (Array.isArray(data.tools)) body.tools = data.tools;
+    if (data.tool_choice != null) body.tool_choice = data.tool_choice;
 
     const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions', {
       method: 'POST',

@@ -118,7 +118,7 @@ async function callGiga(auth, data, headers) {
   const send = (token, model) => fetch(GIGA_BASE + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: prep.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250) }),
+    body: JSON.stringify({ model, messages: prep.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
   let r = await send(prep.token, models[0]);
   if (r.status === 401 && !isAccessToken(auth)) {
@@ -172,6 +172,8 @@ async function callGroq(key, data) {
   const model = (data.model && String(data.model).trim()) || GROQ_MODEL;
   const wantsStream = !!data.stream;
   const groqBody = { model, messages: squashImages(data.messages), temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream };
+  if (Array.isArray(data.tools)) groqBody.tools = data.tools;
+  if (data.tool_choice != null) groqBody.tool_choice = data.tool_choice;
   if (data.frequency_penalty != null) groqBody.frequency_penalty = data.frequency_penalty;
   if (data.presence_penalty != null) groqBody.presence_penalty = data.presence_penalty;
   let r;
@@ -208,7 +210,7 @@ async function callZai(key, data) {
   const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
   if (r.ok && wantsStream) {
     return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
@@ -245,6 +247,8 @@ async function callCf(key, data) {
   if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
   if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
   if (data.reasoning_effort && /gpt-oss|qwen|glm-5|kimi/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+  if (Array.isArray(data.tools)) body.tools = data.tools;
+  if (data.tool_choice != null) body.tool_choice = data.tool_choice;
   if (data.chat_template_kwargs && typeof data.chat_template_kwargs === 'object') body.chat_template_kwargs = data.chat_template_kwargs;
   const cfUrl = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions';
   let r;
@@ -314,7 +318,7 @@ async function callCustom(key, data) {
   const r = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}) }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
   if (r.ok && wantsStream) {
     return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });

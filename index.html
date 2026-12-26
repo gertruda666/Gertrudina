@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v78">
+<meta name="gtr-version" content="2026-12-26-prompt-v79">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1514,7 +1514,7 @@ async function magicAsk(userContent,maxTok){
     var b={provider:prov,messages:sys,temperature:0.7,max_tokens:maxTok||600};
     if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
     if(prov==='groq'){b.model=groqModel()}
-    if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
+    if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='high'}
     return b;
   };
   var cands=providerCandidates(provider);
@@ -2139,6 +2139,51 @@ function promptToggles(){
   if(!lines.length)return '';
   return '\n\nДополнительные правила характера:\n- '+lines.join('\n- ');
 }
+// Инструменты «умного» агента: модель может сама вызывать их, когда нужно.
+var TOOLS=[
+ {type:'function',function:{name:'calculator',description:'Вычислить математическое выражение (арифметика, проценты, корни).',parameters:{type:'object',properties:{expression:{type:'string',description:'Выражение, например "(12+8)*0.15" или "sqrt(144)"'}},required:['expression']}}},
+ {type:'function',function:{name:'current_datetime',description:'Текущая дата и время в часовом поясе пользователя.',parameters:{type:'object',properties:{}}}},
+ {type:'function',function:{name:'search_memory',description:'Поиск фактов в памяти о пользователе по ключевым словам.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}},
+ {type:'function',function:{name:'search_history',description:'Поиск по истории переписки по ключевым словам.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}}
+];
+function runTool(name,args){
+  args=args||{};
+  if(name==='calculator'){
+    try{
+      var expr=String(args.expression||'').trim();
+      if(!/^[0-9+\-*/().,%\s]+$/.test(expr))return 'Ошибка: недопустимые символы';
+      // проценты: 10% -> /100
+      expr=expr.replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
+      var val=Function('"use strict";return ('+expr+')')();
+      if(typeof val!=='number'||!isFinite(val))return 'Ошибка вычисления';
+      return String(Math.round(val*1e9)/1e9);
+    }catch(e){return 'Ошибка: '+String(e&&e.message||e)}
+  }
+  if(name==='current_datetime'){
+    try{
+      var tz=S.tz||'Europe/Moscow';
+      var now=new Date();
+      return now.toLocaleString('ru-RU',{timeZone:tz,weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    }catch(e){return new Date().toString()}
+  }
+  if(name==='search_memory'){
+    var q=String(args.query||'').toLowerCase();
+    var hits=(S.memory||[]).filter(function(m){return String(m).toLowerCase().indexOf(q)>=0});
+    if(!hits.length)hits=(S.memory||[]).slice(0,8);
+    return hits.slice(0,8).map(function(m){return '- '+m}).join('\n')||'(память пуста)';
+  }
+  if(name==='search_history'){
+    var q2=String(args.query||'').toLowerCase();
+    var hist=(S.chat||[]).slice(-40);
+    var out=[];
+    hist.forEach(function(m){
+      var c=String(m.content||'');
+      if(c.toLowerCase().indexOf(q2)>=0)out.push((m.role==='user'?'Она: ':'Гертруда: ')+c.slice(0,300));
+    });
+    return out.slice(0,8).join('\n')||'(ничего не найдено)';
+  }
+  return 'Неизвестный инструмент';
+}
 function sysPrompt(){
   var cn=charName();
   var base=`Ты — ${cn}. Ты не психолог, не коуч и не дежурный утешитель. Ты — дерзкая, живая подруга, которая говорит как есть.
@@ -2184,6 +2229,7 @@ function sysPrompt(){
 - Пример НЕПРАВИЛЬНОГО ответа 3 (так делать нельзя): она: «Привет)» / «Чё делаешь, отдыхаешь или в режиме ноль дел?» Ты: «А, понял, у себя дома. Тогда телефон в сторону, отдыхай». Это выдумка местоположения и состояния: она не говорила, что дома и отдыхает. Фраза «А, понял, у себя дома» и «телефон в сторону, отдыхай» — шаблоны, которые нельзя повторять по умолчанию и нельзя использовать как отмахивание. Правильно: ответить на её вопрос или подколоть без выдумок, например «Я тут, не устаю. А ты чё, в ноль дел ушла?»
 - Пример НЕПРАВИЛЬНОГО ответа 4 (так делать нельзя): она: «Чего?» Ты: «Я про то, что ты написала „нуу“ и „хм“ в конце. Решила, что ты там у себя дома сидишь и отдыхаешь. Или я что-то не так поняла?» Затем она: «Я не добавляла этого» Ты: «А, точно. Извини, накрутила. Ты просто написала „Привет)“ и всё. Я на автомате, извини.» Затем она: «Не нужен твой автомат)))» Ты: «Ой, да ладно. Я просто подумала, раз ты не добавляла, значит, отдыхаешь. А если не отдыхаешь — тогда в чём дело?» Затем она: «Отдыхаю)» Ты: «Окей, отдыхаю. Ну тогда телефон в сторону, харош.» Это бред: объяснение своих выдумок, признание «накрутила/на автомате», выводы «раз не добавляла, значит отдыхаешь», отмахивание «телефон в сторону». Правильно: на «Чего?» — коротко пояснить свою прошлую фразу или переспросить; на поправку — коротко принять («а, точно») без объяснений; не делать выводов; не прерывать разговор.
 - Длина не ограничена, если просят развёрнутый ответ (рецепт, разбор). В обычной болтовне — коротко.`;
+  base += '\n\nИНСТРУМЕНТЫ: у тебя есть калькулятор, текущие дата и время, поиск по памяти и истории. Используй их, когда нужно посчитать, уточнить дату или вспомнить факт. Не выдумывай результаты вычислений — считай через калькулятор.';
   return base + promptToggles();
 }
 // Блоки памяти, лора, дневника и трекеров — отдельно от системного промпта, отдельными секциями.
@@ -2211,6 +2257,21 @@ function relevantLore(lu){
   scored.sort(function(a,b){return b.hits-a.hits||b.ix-a.ix});
   return scored.slice(0,2).map(function(x){return x.item});
 }
+// Память достаём по словам реплики: релевантные факты впереди, остальные — фоном.
+function relevantMemory(lu){
+  var list=(S.memory||[]).map(function(x){return String(x||'')}).filter(function(x){return x.trim()});
+  if(!list.length)return [];
+  var q=loreStems(lu),qk=Object.keys(q);
+  if(!qk.length)return list.slice(0,8);
+  var scored=[];
+  list.forEach(function(item,ix){
+    var st=loreStems(item),hits=0;
+    qk.forEach(function(k){if(st[k])hits++});
+    scored.push({ix:ix,item:item,hits:hits});
+  });
+  scored.sort(function(a,b){return b.hits-a.hits||a.ix-b.ix});
+  return scored.slice(0,8).map(function(x){return x.item});
+}
 function contextPrompt(lastUser){
   var lu=String(lastUser||'');
   var parts=[];
@@ -2221,7 +2282,7 @@ function contextPrompt(lastUser){
     var timeStr=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:tz});
     parts.push('Сегодня: '+dateStr+'. Время: '+timeStr+' ('+tz+').');
   }catch(e){}
-  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не вставляй людей из памяти в ответ, если она их не упомянула в этой реплике; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+S.memory.slice(0,8).map(function(m){return '- '+m}).join('\n'));
+  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не вставляй людей из памяти в ответ, если она их не упомянула в этой реплике; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+relevantMemory(lu).map(function(m){return '- '+m}).join('\n'));
   try{
     // Лор достаём только если она сама просит/спрашивает — иначе модель тащит его невпопад.
     var wantsLore=/расскаж|вспомни|помнишь|напомни|что знаеш|что помниш|лор|справк|из памят|\?/i.test(String(lu||''));
@@ -2341,6 +2402,7 @@ function upstreamStatus(res){
   try{return parseInt(res.r.headers.get('x-upstream-status')||'0',10)||0}catch(e){return 0}
 }
 function isOk(res){return !!(res&&!res.net&&res.r&&res.r.ok)}
+function hasToolCalls(res){try{var m=res&&res.j&&res.j.choices&&res.j.choices[0]&&res.j.choices[0].message;return !!(m&&m.tool_calls&&m.tool_calls.length)}catch(e){return false}}
 function isRetryable(res){
   if(!res||res.net)return true;
   var up=upstreamStatus(res);
@@ -2387,7 +2449,7 @@ async function requestWithRetries(provider,key,buildBody){
   lastTimeoutMs=tmo;
   for(var attempt=0;attempt<MAX_ATTEMPTS;attempt++){
     res=await apiFetch(buildBody(provider),key,provider,tmo);
-    if(isOk(res)&&answerText(res))return res;
+    if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
     if(attempt<MAX_ATTEMPTS-1)await wait(RETRY_PAUSE);
   }
   return res;
@@ -2409,7 +2471,7 @@ async function extractAutoMemory(userText,replyText){
       var b={provider:pr,messages:msgs,temperature:0.1,max_tokens:160};
       if(pr==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(pr==='groq'){b.model=groqModel()}
-      if(pr==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
+      if(pr==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='high'}
       return b;
     };
     var key=prov==='groq'?groqKey():keyFor(prov);
@@ -2543,16 +2605,47 @@ async function processOne(m){
     var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-6);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
-    var maxTok=longReq?600:250;
+    var maxTok=longReq?800:400;
     var buildBody=function(prov){
       var ctx=contextPrompt(lastUser);
       var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       try{console.log('[Гертруда] system prompt sent:',sysPrompt());console.log('[Гертруда] messages sent:',JSON.stringify(msgs));}catch(e){}
-      var b={provider:prov,messages:msgs,temperature:0.4,max_tokens:maxTok};
+      var b={provider:prov,messages:msgs,temperature:0.4,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
-      if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
+      if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='high'}
       return b;
+    };
+    // Умный агент: модель может вызвать инструмент (калькулятор, дата, память, история).
+    // Делаем до 2 раундов, затем просим финальный ответ без инструментов.
+    var toolMsgs=null;
+    var runWithTools=async function(prov,key){
+      var b=buildBody(prov);
+      var res=await requestWithRetries(prov,key,function(){return b});
+      if(!isOk(res)||!res.j)return res;
+      var msg=res.j.choices&&res.j.choices[0]&&res.j.choices[0].message;
+      if(!msg||!msg.tool_calls||!msg.tool_calls.length)return res;
+      var conv=b.messages.slice();
+      conv.push(msg);
+      for(var round=0;round<2;round++){
+        for(var ti=0;ti<msg.tool_calls.length;ti++){
+          var tc=msg.tool_calls[ti];
+          var fn=tc.function&&tc.function.name;
+          var args={};try{args=JSON.parse(tc.function&&tc.function.arguments||'{}')}catch(e){}
+          var out=runTool(fn,args);
+          conv.push({role:'tool',tool_call_id:tc.id,content:String(out)});
+        }
+        var b2=Object.assign({},b,{messages:conv});
+        var res2=await requestWithRetries(prov,key,function(){return b2});
+        if(!isOk(res2)||!res2.j)return res2;
+        var msg2=res2.j.choices&&res2.j.choices[0]&&res2.j.choices[0].message;
+        if(!msg2||!msg2.tool_calls||!msg2.tool_calls.length)return res2;
+        conv.push(msg2);
+        msg=msg2;
+      }
+      // Если после 2 раундов всё ещё просит инструменты — просим ответить без них.
+      var b3=Object.assign({},b,{messages:conv,tool_choice:'none'});
+      return await requestWithRetries(prov,key,function(){return b3});
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
     // На freebuff.site сначала пробуем Z.ai: работник сайта не может пройти TLS-проверку ГигаЧата.
@@ -2573,30 +2666,10 @@ async function processOne(m){
         continue;
       }
       tried.push(providerName(prov));
-      var rawAns='';
-      var canStream=(prov==='cf'||prov==='groq'||prov==='zai'||prov==='custom')&&typeof ReadableStream!=='undefined';
-      if(canStream){
-        var liveRow=null,liveBub=null;
-        var onDelta=function(txt){
-          var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').replace(/\*[^*]{0,120}\*/g,'').trim();
-          if(!liveRow){
-            rmBubble(w);w=null;
-            liveRow=document.createElement('div');liveRow.className='grow';
-            liveBub=document.createElement('div');liveBub.className='bub g live';
-            liveRow.appendChild(avaNode());liveRow.appendChild(liveBub);
-            $('msgs').appendChild(liveRow);
-          }
-          liveBub.textContent=clean||'…';
-          chatBottom();
-        };
-        var sr=await streamAnswer(prov,key,buildBody,onDelta);
-        if(sr&&sr.ok&&sr.text)rawAns=sr.text;
-        if(liveRow){rmBubble(liveRow);liveRow=null;liveBub=null}
-        if(!rawAns&&!w)w=thinkBubble();
-      }
-      var res=null;
-      if(!rawAns)res=await requestWithRetries(prov,key,buildBody);
-      if(rawAns||(isOk(res)&&answerText(res))){
+      // Умный агент: один вызов с инструментами (без стриминга, чтобы получить tool_calls).
+      var res=await runWithTools(prov,key);
+      if(isOk(res)&& (answerText(res)||hasToolCalls(res))){
+        var rawAns=answerText(res);
         if(!rawAns)rawAns=extractAnswer(res);
         gotRaw=rawAns;
         break;
@@ -2675,7 +2748,7 @@ async function runInitiative(){
     var body={provider:provider,messages:msgs,temperature:0.6,max_tokens:250};
     if(provider==='custom'){body.baseUrl=(S.customUrl||'').trim();body.model=(S.customModel||'').trim()}
     if(provider==='groq'){body.model=groqModel()}
-    if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(body.model))body.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(body.model))body.reasoning_effort='low'}
+    if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(body.model))body.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(body.model))body.reasoning_effort='high'}
     lastTimeoutMs=attemptTimeout(provider);
     var res=await apiFetch(body,key,provider,lastTimeoutMs);
     if(!res||res.net||!res.r||!res.r.ok)return;
