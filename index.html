@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-25-prompt-v40">
+<meta name="gtr-version" content="2026-12-26-prompt-v41">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -277,6 +277,14 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button id="prov-custom" type="button">Другой API</button>
         </div>
       </div>
+        <div class="setgroup">
+        <div class="lbl">Автопереключение при ошибках и лимитах</div>
+        <div class="seg">
+          <button id="af-on" type="button">Вкл</button>
+          <button id="af-off" type="button">Выкл</button>
+        </div>
+        <p class="dgr">Если выбранный провайдер молчит, лимит кончился или ключ не сработал — чат сам попробует остальных, у кого есть ключ. Выбранный вручную провайдер при этом не меняется.</p>
+      </div>
       <div class="setgroup" id="custom-group" hidden>
         <div class="lbl">Адрес API</div>
         <input id="custom-url" placeholder="Например: https://api.deepseek.com или https://openrouter.ai/api/v1">
@@ -465,7 +473,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -512,6 +520,7 @@ function load(){
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
     if(s.moodReview&&typeof s.moodReview!=='object')s.moodReview=null;
+    if(typeof s.autoFallback!=='boolean')s.autoFallback=true;
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
     if(!s.astro||typeof s.astro!=='object')s.astro={};
     if(typeof s.astro.date!=='string')s.astro.date='';
@@ -606,6 +615,23 @@ try{
 }catch(e){}
 if(!storageOK)showPrivateWarn();
 function keyFor(p){return (S.keys&&S.keys[p])||''}
+function providerReady(p){
+  var k=p==='groq'?groqKey():keyFor(p);
+  if(!k)return false;
+  if(p==='cf'&&!(S.cfAccount||'').trim())return false;
+  if(p==='custom'&&(!(S.customUrl||'').trim()||!(S.customModel||'').trim()))return false;
+  return true;
+}
+function providerCandidates(primary){
+  var list=[primary];
+  if(S.autoFallback!==false){
+    var order=['cf','groq','zai','giga','custom'];
+    for(var i=0;i<order.length;i++){
+      if(order[i]!==primary&&providerReady(order[i]))list.push(order[i]);
+    }
+  }
+  return list;
+}
 // ключ Groq берём из настроек: сначала keys.groq, потом любой сохранённый ключ, начинающийся на gsk_
 function groqModel(){
   var m=String((S&&S.groqModel)||'').trim();
@@ -1102,9 +1128,6 @@ $('dream-go').addEventListener('click',async function(){
 var MAGIC_ROLE='Ты также профессиональный астролог, таролог, ведический астролог, нумеролог, толкователь снов и знаток Книги Перемен (И-Цзин). Когда речь о магии, гороскопах, картах, снах, числах или И-Цзин — отвечай как уверенный практик с большим опытом: смело, по делу, без оговорок «я не специалист». Сохраняй свой живой характер и юмор, но не превращай предсказание в клоунаду. Опирайся на переданные расчёты и не выдумывай другие положения планет и карты.';
 async function magicAsk(userContent,maxTok){
   var provider=S.provider;
-  var key=provider==='groq'?groqKey():keyFor(provider);
-  if(!key)return {err:'Нет ключа '+providerName(provider)+'. Вставь ключ в Настройках.'};
-  if(provider==='cf'&&!(S.cfAccount||'').trim())return {err:'Заполни Cloudflare Account ID в Настройках.'};
   var sys=[{role:'system',content:sysPrompt()},{role:'system',content:MAGIC_ROLE}];
   try{var chText=astroDataContext();if(chText)sys.push({role:'system',content:chText})}catch(e){}
   sys.push({role:'user',content:userContent});
@@ -1116,9 +1139,28 @@ async function magicAsk(userContent,maxTok){
     if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
     return b;
   };
-  var res=await requestWithRetries(provider,key,build);
-  if(isOk(res)&&answerText(res))return {text:extractAnswer(res)};
-  return {err:errorText(res)+(res&&res.r&&!res.net?' ('+failDetail(res)+')':'')};
+  var cands=providerCandidates(provider);
+  var lastRes=null;
+  for(var ci=0;ci<cands.length;ci++){
+    var prov=cands[ci];
+    var key=prov==='groq'?groqKey():keyFor(prov);
+    if(!key){
+      if(ci===0)return {err:'Нет ключа '+providerName(prov)+'. Вставь ключ в Настройках.'};
+      continue;
+    }
+    if(prov==='cf'&&!(S.cfAccount||'').trim()){
+      if(ci===0)return {err:'Заполни Cloudflare Account ID в Настройках.'};
+      continue;
+    }
+    if(prov==='custom'&&(!(S.customUrl||'').trim()||!(S.customModel||'').trim())){
+      if(ci===0)return {err:'Заполни адрес и модель другого API в Настройках.'};
+      continue;
+    }
+    var res=await requestWithRetries(prov,key,build);
+    if(isOk(res)&&answerText(res))return {text:extractAnswer(res)};
+    lastRes=res;
+  }
+  return {err:errorText(lastRes)+(lastRes&&lastRes.r&&!lastRes.net?' ('+failDetail(lastRes)+')':'')};
 }
 function astroDataContext(){
   var a=S.astro||{};
@@ -1207,6 +1249,8 @@ function renderSettings(){
   $('prov-zai').classList.toggle('act',S.provider==='zai');
   $('prov-cf').classList.toggle('act',S.provider==='cf');
   $('prov-custom').classList.toggle('act',S.provider==='custom');
+  if($('af-on'))$('af-on').classList.toggle('act',S.autoFallback!==false);
+  if($('af-off'))$('af-off').classList.toggle('act',S.autoFallback===false);
   if($('cf-group'))$('cf-group').hidden=(S.provider!=='cf');
   if($('cf-account'))$('cf-account').value=S.cfAccount||'';
   if($('cf-model'))$('cf-model').value=cfModel();
@@ -1252,6 +1296,8 @@ $('prov-giga').addEventListener('click',function(){S.provider='giga';save();rend
 $('prov-zai').addEventListener('click',function(){S.provider='zai';save();renderSettings()});
 $('prov-cf').addEventListener('click',function(){S.provider='cf';save();renderSettings()});
 $('prov-custom').addEventListener('click',function(){S.provider='custom';save();renderSettings()});
+if($('af-on'))$('af-on').addEventListener('click',function(){S.autoFallback=true;save();renderSettings()});
+if($('af-off'))$('af-off').addEventListener('click',function(){S.autoFallback=false;save();renderSettings()});
 if($('cf-save'))$('cf-save').addEventListener('click',function(){
   S.cfAccount=$('cf-account').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.cfModel=$('cf-model').value;
@@ -1735,10 +1781,11 @@ function apiFetch(body,key,provider,timeoutMs){
 async function streamAnswer(provider,key,buildBody,onDelta){
   var body=buildBody(provider);
   body.stream=true;
-  var ctl=null,tid=null,tmo=Math.max(attemptTimeout(provider),45000);
+  var ctl=null,tid=null,tmo=attemptTimeout(provider);
   var url=(provider==='groq')?'/api/groq':(provider==='cf'?'/api/cf':'/api/chat');
+  function arm(ms){if(tid)clearTimeout(tid);tid=setTimeout(function(){try{ctl.abort()}catch(e){}},ms)}
   try{
-    if(typeof AbortController!=='undefined'){ctl=new AbortController();tid=setTimeout(function(){try{ctl.abort()}catch(e){}},tmo)}
+    if(typeof AbortController!=='undefined'){ctl=new AbortController();arm(tmo)}
     var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(body),cache:'no-store',signal:ctl?ctl.signal:undefined});
     if(!r.ok){var t=await r.text();var j=null;try{j=JSON.parse(t)}catch(e){}return {ok:false,r:r,j:j,text:t}}
     var ct='';try{ct=r.headers.get('content-type')||''}catch(e){}
@@ -1752,6 +1799,7 @@ async function streamAnswer(provider,key,buildBody,onDelta){
     while(true){
       var chunk=await reader.read();
       if(chunk.done)break;
+      if(ctl)arm(20000);
       buf+=dec.decode(chunk.value,{stream:true});
       var lines=buf.split(/\r?\n/);buf=lines.pop();
       for(var li=0;li<lines.length;li++){
@@ -1940,63 +1988,70 @@ async function processOne(m){
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
     // На freebuff.site сначала пробуем Z.ai: работник сайта не может пройти TLS-проверку ГигаЧата.
-    var providers=[provider];
-    var alt=provider==='giga'?'zai':(provider==='zai'?'giga':null);
-    if(alt&&keyFor(alt)){
-      if(provider==='giga'&&location.hostname.indexOf('freebuff.site')>=0)providers=[alt,provider];
-      else providers.push(alt);
-    }
-    var prov=providers[0];
-    var key=prov==='groq'?groqKey():keyFor(prov);
-    if(!key){
-      rmBubble(w);w=null;
-      var noKey=prov==='groq'?'Нет ключа Groq в Настройках: вставь ключ, который начинается на gsk_, и нажми «Сохранить ключ».':'Нет ключа '+providerName(prov)+' в Настройках.';
-      console.error('[Гертруда] нет ключа API для провайдера '+prov);
-      failBubble('Не ответила, попробуй ещё раз',retry,'HTTP — · '+noKey);
-      return;
-    }
-    var rawAns='';
-    var canStream=(prov==='cf'||prov==='groq'||prov==='zai'||prov==='custom')&&typeof ReadableStream!=='undefined';
-    if(canStream){
-      var liveRow=null,liveBub=null;
-      var onDelta=function(txt){
-        var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').trim();
-        if(!liveRow){
+    var candidates=providerCandidates(provider);
+    var tried=[],lastRes=null,lastProv=candidates[0];
+    var gotRaw='';
+    for(var ci=0;ci<candidates.length;ci++){
+      var prov=candidates[ci];
+      var key=prov==='groq'?groqKey():keyFor(prov);
+      if(!key){
+        if(ci===0){
           rmBubble(w);w=null;
-          liveRow=document.createElement('div');liveRow.className='grow';
-          liveBub=document.createElement('div');liveBub.className='bub g live';
-          liveRow.appendChild(avaNode());liveRow.appendChild(liveBub);
-          $('msgs').appendChild(liveRow);
+          var noKey=prov==='groq'?'Нет ключа Groq в Настройках: вставь ключ, который начинается на gsk_, и нажми «Сохранить ключ».':'Нет ключа '+providerName(prov)+' в Настройках.';
+          console.error('[Гертруда] нет ключа API для провайдера '+prov);
+          failBubble('Не ответила, попробуй ещё раз',retry,'HTTP — · '+noKey);
+          return;
         }
-        liveBub.textContent=clean||'…';
-        chatBottom();
-      };
-      var sr=await streamAnswer(prov,key,buildBody,onDelta);
-      if(sr&&sr.ok&&sr.text){
-        rawAns=sr.text;
+        continue;
       }
-      if(liveRow){rmBubble(liveRow);liveRow=null;liveBub=null}
-      if(!rawAns&&!w)w=thinkBubble();
+      tried.push(providerName(prov));
+      var rawAns='';
+      var canStream=(prov==='cf'||prov==='groq'||prov==='zai'||prov==='custom')&&typeof ReadableStream!=='undefined';
+      if(canStream){
+        var liveRow=null,liveBub=null;
+        var onDelta=function(txt){
+          var clean=String(txt).replace(/<<<MSG>>>|<NEXT>/g,'\n').trim();
+          if(!liveRow){
+            rmBubble(w);w=null;
+            liveRow=document.createElement('div');liveRow.className='grow';
+            liveBub=document.createElement('div');liveBub.className='bub g live';
+            liveRow.appendChild(avaNode());liveRow.appendChild(liveBub);
+            $('msgs').appendChild(liveRow);
+          }
+          liveBub.textContent=clean||'…';
+          chatBottom();
+        };
+        var sr=await streamAnswer(prov,key,buildBody,onDelta);
+        if(sr&&sr.ok&&sr.text)rawAns=sr.text;
+        if(liveRow){rmBubble(liveRow);liveRow=null;liveBub=null}
+        if(!rawAns&&!w)w=thinkBubble();
+      }
+      var res=null;
+      if(!rawAns)res=await requestWithRetries(prov,key,buildBody);
+      if(rawAns||(isOk(res)&&answerText(res))){
+        if(!rawAns)rawAns=extractAnswer(res);
+        gotRaw=rawAns;
+        break;
+      }
+      lastRes=res;lastProv=prov;
+      if(ci<candidates.length-1)console.warn('[Гертруда] '+providerName(prov)+' не ответила — пробую '+providerName(candidates[ci+1]));
     }
-    var res=null;
-    if(!rawAns)res=await requestWithRetries(prov,key,buildBody);
-    if(rawAns||(isOk(res)&&answerText(res))){
+    if(gotRaw){
       rmBubble(w);w=null;
-      if(!rawAns)rawAns=extractAnswer(res);
-      var splitParts=String(rawAns).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
+      var splitParts=String(gotRaw).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
       if(splitParts.length>1){
         for(var spi=0;spi<splitParts.length;spi++){
           if(spi>0){var tw=thinkBubble();await wait(400);rmBubble(tw)}
           addAssistant(splitParts[spi],spi===splitParts.length-1);
         }
       }else{
-        addAssistant(rawAns,true);
+        addAssistant(gotRaw,true);
       }
       return;
     }
     rmBubble(w);w=null;
-    logFail(res,prov);
-    failBubble('Не ответила, попробуй ещё раз',retry,failDetail(res));
+    logFail(lastRes,lastProv);
+    failBubble('Не ответила, попробуй ещё раз',retry,(tried.length>1?'Пробовала: '+tried.join(', ')+' · ':'')+failDetail(lastRes));
   }catch(e){
     if(w)rmBubble(w);
     console.error('[Гертруда] ошибка отправки: '+(e&&e.name?'('+e.name+') ':'')+(e&&e.message?e.message:String(e)),e);
