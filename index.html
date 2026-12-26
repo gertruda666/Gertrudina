@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v42">
+<meta name="gtr-version" content="2026-12-26-prompt-v43">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1428,10 +1428,10 @@ function exportMemory(){
     var blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a');
-    a.href=url;a.download='gertruda-memory-'+todayKey()+'.json';
+    a.href=url;a.download='gertruda-memory-'+mkDateKey(new Date())+'.json';
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(url)},1000);
-    setBackupMsg('Файл скачан: память, лор, дневник, трекеры, переписка и ключи провайдеров.',false);
+    setBackupMsg('Файл скачан: память, лор, настроение, астролог, переписка и ключи провайдеров.',false);
   }catch(e){
     setBackupMsg('Не удалось создать файл: '+String((e&&e.message)||e),true);
   }
