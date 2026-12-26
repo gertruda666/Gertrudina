@@ -240,10 +240,12 @@ async function callCf(key, data) {
   };
   if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
   if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
-  if (data.reasoning_effort && /gpt-oss/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+  if (data.reasoning_effort && /gpt-oss|qwen|glm-5|kimi/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+  if (data.chat_template_kwargs && typeof data.chat_template_kwargs === 'object') body.chat_template_kwargs = data.chat_template_kwargs;
+  const cfUrl = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions';
   let r;
   try {
-    r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions', {
+    r = await fetch(cfUrl, {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -251,8 +253,33 @@ async function callCf(key, data) {
   } catch (e) {
     return json(502, { error: 'Сервер не смог связаться с Cloudflare.', detail: String(e && e.message || e) });
   }
-  const out = await r.text();
+  let out = await r.text();
   if (r.ok) {
+    // У моделей с размышлениями (например, glm-4.7-flash) весь лимит токенов может уйти на размышления,
+    // и content придёт пустым. Тогда один раз повторяем с выключенным размышлением и большим лимитом.
+    let parsed = null;
+    try { parsed = JSON.parse(out); } catch (_) {}
+    const ch = parsed && parsed.choices && parsed.choices[0];
+    const msg = ch && ch.message;
+    const content = msg && msg.content;
+    const hasText = typeof content === 'string' ? content.trim().length > 0 : Array.isArray(content) && content.length > 0;
+    if (!hasText && msg && (msg.reasoning || msg.reasoning_content)) {
+      const retryBody = Object.assign({}, body, {
+        max_tokens: (body.max_tokens || 250) + 500,
+        chat_template_kwargs: Object.assign({}, body.chat_template_kwargs || {}, { enable_thinking: false }),
+      });
+      try {
+        const r2 = await fetch(cfUrl, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+          body: JSON.stringify(retryBody),
+        });
+        const out2 = await r2.text();
+        if (r2.ok) {
+          return new Response(out2, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r2.status) } });
+        }
+      } catch (_) {}
+    }
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
   }
   const detail = upstreamError(r.status, out);

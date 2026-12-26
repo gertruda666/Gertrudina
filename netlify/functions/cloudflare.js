@@ -58,7 +58,8 @@ exports.handler = async (event) => {
     };
     if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
     if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
-    if (data.reasoning_effort && /gpt-oss/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+    if (data.reasoning_effort && /gpt-oss|qwen|glm-5|kimi/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+    if (data.chat_template_kwargs && typeof data.chat_template_kwargs === 'object') body.chat_template_kwargs = data.chat_template_kwargs;
 
     const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions', {
       method: 'POST',
