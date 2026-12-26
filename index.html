@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v47">
+<meta name="gtr-version" content="2026-12-26-prompt-v48">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -308,6 +308,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <option value="@cf/openai/gpt-oss-20b">gpt-oss-20b (быстрая, легче)</option>
           <option value="@cf/meta/llama-4-scout-17b-16e-instruct">llama-4-scout-17b (Llama 4)</option>
         </select>
+        <p class="dgr">Самый умный и связный — gpt-oss-120b (по умолчанию). glm-4.7-flash экономнее по дневному лимиту, но слабее и чаще путает мысли.</p>
         <button id="cf-save" class="btn" type="button">Сохранить аккаунт и модель</button>
         <p class="dgr" style="margin-top:8px">Лимит бесплатного тарифа: 10 000 «нейронов» в день. Ключ API вставь в поле «Ключ API» ниже и нажми «Сохранить ключ».</p>
       </div>
@@ -1957,8 +1958,8 @@ async function processOne(m){
   try{
     var provider=S.provider;
     var idx=S.chat.indexOf(m);
-    // последние 40 сообщений (20 реплик туда-обратно) — контекст разговора
-    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-12);
+    // только последние 6 сообщений (3 реплики туда-обратно): старая бессвязная история не тянет тон
+    var hist=S.chat.slice(0,idx>=0?idx+1:S.chat.length).slice(-6);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var maxTok=longReq?600:250;
