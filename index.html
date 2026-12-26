@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v57">
+<meta name="gtr-version" content="2026-12-26-prompt-v58">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -416,6 +416,13 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         </div>
         <input type="file" id="backup-file" accept="application/json,.json" hidden>
         <p class="dgr" id="backup-msg"></p>
+        <div class="lbl" style="margin-top:10px">Перенос только ключей (без памяти, лора, цикла, астрологии)</div>
+        <div class="row">
+          <button id="keys-save" class="btn" type="button">Скачать ключи</button>
+          <button id="keys-load" class="btn" type="button">Загрузить ключи</button>
+        </div>
+        <input type="file" id="keys-file" accept="application/json,.json" hidden>
+        <p class="dgr" id="keys-msg"></p>
         <div id="backup-confirm" class="confirm" hidden>
           <p>Заменить все данные в этом браузере содержимым файла? Память, лор, трекер настроения, астрология, переписка и ключи будут заменены целиком.</p>
           <div class="row">
@@ -1744,6 +1751,61 @@ $('backup-yes').addEventListener('click',function(){
   renderAll();
   showTab('tab-set');
   setBackupMsg('Данные загружены из файла: память, лор, дневник, трекеры, переписка и ключи заменены.',false);
+});
+
+function setKeysMsg(text,isErr){
+  var el=$('keys-msg');if(!el)return;
+  el.textContent=text||'';
+  el.classList.toggle('errhint',!!isErr);
+}
+function exportKeys(){
+  var pack={app:'gertruda',type:'gtr-keys-backup',version:1,exportedAt:new Date().toISOString(),
+    keys:S.keys||{},provider:S.provider,apiKey:S.apiKey,customUrl:S.customUrl,customModel:S.customModel,
+    cfAccount:S.cfAccount,cfModel:S.cfModel,groqModel:S.groqModel};
+  try{
+    var blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;a.download='gertruda-keys-'+mkDateKey(new Date())+'.json';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url)},1000);
+    setKeysMsg('Файл с ключами скачан. Память и личные данные не включены.',false);
+  }catch(e){
+    setKeysMsg('Не удалось создать файл: '+String((e&&e.message)||e),true);
+  }
+}
+function validateKeysBackup(obj){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию ключей Гертруды.';
+  if(obj.type!=='gtr-keys-backup')return 'Это не файл ключей Гертруды.';
+  if(!obj.keys||typeof obj.keys!=='object'||Array.isArray(obj.keys))return 'В файле нет блока keys.';
+  return '';
+}
+$('keys-save').addEventListener('click',exportKeys);
+$('keys-load').addEventListener('click',function(){$('keys-file').click()});
+$('keys-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0];
+  if(!f){setKeysMsg('',false);try{$('keys-file').value=''}catch(e){};return}
+  var rd=new FileReader();
+  rd.onload=function(){
+    var obj;
+    try{obj=JSON.parse(String(rd.result||''))}
+    catch(e){setKeysMsg('Не получилось прочитать файл: это не JSON.',true);try{$('keys-file').value=''}catch(e){};return}
+    var err=validateKeysBackup(obj);
+    if(err){setKeysMsg(err,true);try{$('keys-file').value=''}catch(e){};return}
+    if(obj.keys)S.keys=obj.keys;
+    if(obj.provider)S.provider=obj.provider;
+    if(typeof obj.apiKey==='string')S.apiKey=obj.apiKey;
+    if(typeof obj.customUrl==='string')S.customUrl=obj.customUrl;
+    if(typeof obj.customModel==='string')S.customModel=obj.customModel;
+    if(typeof obj.cfAccount==='string')S.cfAccount=obj.cfAccount;
+    if(typeof obj.cfModel==='string')S.cfModel=obj.cfModel;
+    if(typeof obj.groqModel==='string')S.groqModel=obj.groqModel;
+    save();renderSettings();
+    setKeysMsg('Ключи загружены. Память и личные данные не изменены.',false);
+    try{$('keys-file').value=''}catch(e){}
+  };
+  rd.onerror=function(){setKeysMsg('Не получилось прочитать файл.',true)};
+  rd.readAsText(f);
 });
 
 var wipeArmed=false,wipeTimer=null;
