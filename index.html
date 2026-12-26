@@ -236,7 +236,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup">
         <div class="lbl">Хозяйка</div>
-        <div class="lbl">Как Гертруде тебя звать:</div>
+        <div class="lbl" id="owner-greet-label">Как Гертруде тебя звать:</div>
         <input id="name-in" placeholder="Имя">
         <button id="name-save" class="btn" type="button">Сохранить имя</button>
       </div>
@@ -833,6 +833,7 @@ function renderSettings(){
   $('key-in').value='';  $('name-in').value=S.name;
   if($('char-name-in'))$('char-name-in').value=S.charName||'Гертруда';
   if($('inp'))$('inp').placeholder=chatPlaceholder();
+  if($('owner-greet-label'))$('owner-greet-label').textContent='Как '+dativeName(charName())+' тебя звать:';
 
   $('key-state').style.color='';
   $('key-state').classList.remove('errhint');
