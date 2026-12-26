@@ -332,8 +332,6 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button type="button" class="mood-btn" data-mood="Ржем">Ржем</button>
           <button type="button" class="mood-btn" data-mood="Нормальное">Нормальное</button>
         </div>
-        <div class="lbl" style="margin-top:10px">Переключатели характера</div>
-        <div id="pers-toggles"></div>
       </div>
       <div class="setgroup">
         <div class="lbl">Тема</div>
@@ -389,7 +387,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},personalityToggles:{uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true,canCharacter:true},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:''},customUrl:'',customModel:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -784,23 +782,8 @@ var P_SLIDERS=[
  {key:'advice',label:'Непрошеные советы',def:0,note:'советы без просьбы'},
  {key:'sycophancy',label:'Механическое поддакивание',def:0,note:'автоматическое согласие'}
 ];
-var P_TOGGLES=[
- {key:'uncensored',label:'Мат без цензуры'},
- {key:'canSwearFirst',label:'Может материться первой'},
- {key:'canArgue',label:'Может спорить со мной'},
- {key:'canTease',label:'Может подкалывать меня'},
- {key:'canCharacter',label:'Режим «Характер» (ирония)'},
- {key:'canChangeTopic',label:'Может сама менять тему'},
- {key:'canReturnStories',label:'Может возвращаться к старым историям'},
- {key:'canMultiMsg',label:'Может писать несколько сообщений'},
- {key:'canLowercase',label:'Может писать с маленькой буквы'},
- {key:'canSlang',label:'Может использовать разговорные сокращения'},
- {key:'canUnexpectedQuestions',label:'Может задавать неожиданные вопросы'},
- {key:'canInitiative',label:'Может проявлять собственную инициативу'}
-];
 function ensurePers(){
   if(!S.personality)S.personality={talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0};
-  if(!S.personalityToggles)S.personalityToggles={uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true};
   P_SLIDERS.forEach(function(p){if(S.personality[p.key]==null)S.personality[p.key]=p.def});
 }
 function persLevel(n){
@@ -830,23 +813,6 @@ function renderPersonality(){
       if(inp)inp.addEventListener('input',function(){var v=parseInt(this.value,10)||0;S.personality[p.key]=v;var lb=$('pv-'+p.key);if(lb)lb.textContent=v;save()});
     });
   }
-  var tbox=$('pers-toggles');
-  if(tbox){
-    tbox.innerHTML='';
-    P_TOGGLES.forEach(function(t){
-      var val=!!S.personalityToggles[t.key];
-      var lab=document.createElement('label');
-      lab.style.display='flex';
-      lab.style.alignItems='center';
-      lab.style.gap='8px';
-      lab.style.margin='4px 0';
-      lab.style.padding='0';
-      lab.innerHTML='<input type="checkbox" id="pt-'+t.key+'" '+(val?'checked':'')+'> <span>'+esc(t.label)+'</span>';
-      tbox.appendChild(lab);
-      var cb=$('pt-'+t.key);
-      if(cb)cb.addEventListener('change',function(){S.personalityToggles[t.key]=this.checked;save()});
-    });
-  }
 }
 function renderSettings(){
   renderVersion();
@@ -866,6 +832,7 @@ function renderSettings(){
   if($('groq-model'))$('groq-model').value=groqModel();
   $('key-in').value='';  $('name-in').value=S.name;
   if($('char-name-in'))$('char-name-in').value=S.charName||'Гертруда';
+  if($('inp'))$('inp').placeholder=chatPlaceholder();
 
   $('key-state').style.color='';
   $('key-state').classList.remove('errhint');
@@ -878,7 +845,6 @@ function renderSettings(){
   // инициатива и уведомления
   if(!S.initiative)S.initiative={enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]};
   if(!S.personality)S.personality={talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0};
-  if(!S.personalityToggles)S.personalityToggles={uncensored:true,canSwearFirst:true,canArgue:true,canTease:true,canChangeTopic:true,canReturnStories:true,canMultiMsg:true,canLowercase:true,canSlang:true,canUnexpectedQuestions:true,canInitiative:true};
   $('init-on').classList.toggle('act',!!S.initiative.enabled);
   $('init-off').classList.toggle('act',!S.initiative.enabled);
   $('init-freq').value=S.initiative.freq||'normal';
@@ -921,6 +887,7 @@ if($('char-name-save'))$('char-name-save').addEventListener('click',function(){
   var v=$('char-name-in').value.trim();
   S.charName=v||'Гертруда';
   save();renderSettings();
+  if(!S.chat.length)renderChat();
 });
 $('voice-on').addEventListener('click',function(){S.voiceMode=true;save();renderSettings()});
 $('voice-off').addEventListener('click',function(){S.voiceMode=false;speechCancel();stopMic();save();renderSettings()});
@@ -1142,7 +1109,7 @@ function typewrite(el,text,status){
 function renderChat(){
   var box=$('msgs');box.innerHTML='';
   if(!S.chat.length){
-    var ph=document.createElement('div');ph.className='chat-placeholder';ph.textContent='Напиши Гертруде...';ph.style.cssText='text-align:center;color:var(--dim);padding:40px 16px;font-size:15px;';
+    var ph=document.createElement('div');ph.className='chat-placeholder';ph.textContent=chatPlaceholder();ph.style.cssText='text-align:center;color:var(--dim);padding:40px 16px;font-size:15px;';
     box.appendChild(ph);
   }
   var prevDate='';
@@ -1211,35 +1178,21 @@ function gigaImg(container,id){
     .catch(function(){im.alt='картинка не загрузилась'});
 }
 function charName(){return (S&&S.charName)||'Гертруда'}
+function chatPlaceholder(){
+  var n=(S&&S.charName||'').trim();
+  var nm=(!n||n==='Гертруда')?'Гертруде':n;
+  return 'Напиши '+nm+'…';
+}
 function promptToggles(){
   ensurePers();
-  var t=S.personalityToggles||{};
   var lines=[];
   var mood=S.mood||null;
-  if(mood==='Хреново')lines.push('Тон ответа: сухой, по делу, минимум воды, немного уставший тон.');
+  if(mood==='Хреново')lines.push('Тон ответа: режим максимальной поддержки подруги. Сначала тепло, коротко, без наигранности отзовись на состояние пользователя. Внимательно читай контекст: если злится — злись вместе и будь на его стороне; если грустно или страшно — сопереживай, не обесценивай. Советы давай только если пользователь сам спросит или явно хочет решение; иначе спроси: «хочешь выговориться или что-то сделать с этим?». Без пустых фраз вроде «всё будет хорошо» и «не переживай». Подколы — только если пользователь сам шутит сквозь слёзы.');
   if(mood==='Обсираем')lines.push('Тон ответа: сарказм, подколки, язвительные комментарии, но в рамках характера Гертруды.');
   if(mood==='Ржем')lines.push('Тон ответа: как будто сидишь рядом, смеёшься и кидаешь фразы в ответ на слова пользователя. Мемные обороты — только как реакция на реплику, не спам. Вайб: «Нихуя ты баклажан», «Шо ты, голова говяжья», «Вот это приколооол», «То по-настоящему, Саша». Добавляй 1–2 уместных эмодзи.');
   if(mood==='Нормальное')lines.push('Тон ответа: спокойный, тёплый, поддерживающий, без драмы и агрессии. Просто рядом: «понимаю», «это правда обидно», «давай просто поболтаем». Не решай проблему, не сыпь советами, не строй из себя эксперта. Если грустит — посиди в тишине или скажи что-то простое и настоящее, не взбадривай мемами. Если радуется — искренне порадуйся без гипербол и кринжа. Ирония и сарказм — очень мягкие, только если пользователь сам их задаёт; на серьёзные реплики отвечай серьёзно, без подколок. Короткие тёплые фразы.');
-  if(mood){
-    if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
-  }else{
-  if(t.canCharacter){
-    lines.push('Режим «Характер» включён (ирония): можно шутить, подкалывать, использовать сленг. Тон дерзкий, свойский, но по делу.');
-    if(t.uncensored)lines.push('Ты можешь использовать ненормативную лексику, это уместно в контексте разговора.');
-    if(t.canSwearFirst)lines.push('Ты можешь материться первой, если это поддерживает тон.');
-    if(t.canArgue)lines.push('Если пользователь в чём-то уверен, ты можешь вежливо, но настойчиво поспорить с ним, приводя свои аргументы.');
-    if(t.canTease)lines.push('Ты можешь подкалывать пользователя дружески.');
-    if(t.canChangeTopic)lines.push('Ты можешь сама менять тему разговора.');
-    if(t.canReturnStories)lines.push('Ты можешь возвращаться к старым историям пользователя.');
-    if(t.canLowercase)lines.push('Ты можешь писать с маленькой буквы.');
-    if(t.canSlang)lines.push('Ты можешь использовать разговорные сокращения и сленг.');
-    if(t.canUnexpectedQuestions)lines.push('Ты можешь задавать неожиданные вопросы.');
-    if(t.canInitiative)lines.push('Ты можешь проявлять собственную инициативу в разговоре.');
-  }else{
-    lines.push('Режим «Характер» выключен (нормальный режим): тон спокойный, профессиональный, без театра. Шутки допустимы только если снимают напряжение и занимают одну фразу. Примеры допустимого: «Не паникуй, сейчас разберём», «Тут всё просто». Запрещено: «Пацанские температуры», «В финал не влезай», построение сцен и монологов. Если сомневаешься, уместна ли шутка — не шути.');
-  }
-  if(t.canMultiMsg)lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
-  }
+  if(mood)lines.push('Если выбранный настрой противоречит смыслу сообщения (например, стоит «Ржем», а пользователь пишет, что беда) — следуй за смыслом сообщения, а не за переключателем. Режим «Хреново» сохраняет приоритет, пока пользователь сам его не сменит.');
+  lines.push('Ты можешь писать несколько коротких сообщений подряд (до 5 реплик), разделяя их маркером <<<MSG>>> или <NEXT>. Не более 5 реплик за один ответ.');
   if(!lines.length)return '';
   return '\n\nДополнительные правила характера:\n- '+lines.join('\n- ');
 }
@@ -1522,7 +1475,7 @@ async function processOne(m){
       rmBubble(w);w=null;
       var rawAns=extractAnswer(res);
       var splitParts=String(rawAns).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
-      if(splitParts.length>1&&(S.personalityToggles&&S.personalityToggles.canMultiMsg!==false)){
+      if(splitParts.length>1){
         for(var spi=0;spi<splitParts.length;spi++){
           if(spi>0){var tw=thinkBubble();await wait(400);rmBubble(tw)}
           addAssistant(splitParts[spi],spi===splitParts.length-1);
