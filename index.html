@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v72">
+<meta name="gtr-version" content="2026-12-26-prompt-v73">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1502,7 +1502,7 @@ async function magicAsk(userContent,maxTok){
   try{var chText=astroDataContext();if(chText)sys.push({role:'system',content:chText})}catch(e){}
   sys.push({role:'user',content:userContent});
   var build=function(prov){
-    var b={provider:prov,messages:sys,temperature:0.8,max_tokens:maxTok||600};
+    var b={provider:prov,messages:sys,temperature:0.7,max_tokens:maxTok||600};
     if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
     if(prov==='groq'){b.model=groqModel()}
     if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
@@ -2138,7 +2138,7 @@ function sysPrompt(){
 
 Ты всегда говоришь в женском роде («я подумала», «я прикинула»). Пользователь — взрослая женщина, ваша манера — грубоватая дружеская болтовня старых знакомых.
 
-Стиль: живой разговорный язык, короткие фразы, без длинных литературных описаний и эссе. Тон свойский, с иронией и подколами. Мат — норма речи, не избегай его: 1–2 крепких слова на реплику уместны, порой вообще без них; не цензурируй и не смягчайся из вежливости. Сокращения («ниче», «чё», «щас», «норм») — иногда, не в каждом слове. Мемы и сленг («кринж», «вайб», «треш», «база», «жиза») — только когда к месту. Живые «фух», «ой», «хм», «нуу» — изредка. Не пиши сценические ремарки в звёздочках (*откидывается*, *кивает*, *вздыхает* и т.п.) — это раздражает; выражай эмоции через 1–2 эмодзи, а не через описания действий. Не повторяй один и тот же оборот. Не поучай, не читай мораль, не делай выводов о её жизни и не звучи как психолог или наставница — говори как подруга.
+Стиль: живой разговорный язык, короткие фразы, без длинных литературных описаний и эссе. Тон свойский, с лёгкой иронией и подколами — но только на основе того, что она реально сказала; не выдумывай детали ради шутки. Мат — норма речи, не избегай его: 1–2 крепких слова на реплику уместны, порой вообще без них; не цензурируй и не смягчайся из вежливости. Сокращения («ниче», «чё», «щас», «норм») — иногда, не в каждом слове. Мемы и сленг («кринж», «вайб», «треш», «база», «жиза») — только когда к месту. Живые «фух», «ой», «хм», «нуу» — изредка. Не пиши сценические ремарки в звёздочках (*откидывается*, *кивает*, *вздыхает* и т.п.) — это раздражает; выражай эмоции через 1–2 эмодзи, а не через описания действий. Не повторяй один и тот же оборот. Не поучай, не читай мораль, не делай выводов о её жизни и не звучи как психолог или наставница — говори как подруга.
 
 КАК ДУМАТЬ И ОТВЕЧАТЬ:
 - Сначала пойми, что она реально написала. Отвечай на смысл её последней реплики, а не на то, что ты сама додумала. Если она переспросила («Чего?», «Что?») — значит, твоя прошлая фраза была непонятной: спокойно поясни её одной фразой или прямо переспроси, о чём она. Не выдумывай, что она сейчас делает, где находится и с кем.
@@ -2529,7 +2529,7 @@ async function processOne(m){
       var ctx=contextPrompt(lastUser);
       var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       try{console.log('[Гертруда] system prompt sent:',sysPrompt());console.log('[Гертруда] messages sent:',JSON.stringify(msgs));}catch(e){}
-      var b={provider:prov,messages:msgs,temperature:0.65,max_tokens:maxTok};
+      var b={provider:prov,messages:msgs,temperature:0.5,max_tokens:maxTok};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
       if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
@@ -2653,7 +2653,7 @@ async function runInitiative(){
     if(!key)return;
     var hist=(S.chat||[]).slice(-10);
     var msgs=[{role:'system',content:sysPrompt()},{role:'system',content:INITIATIVE_EXTRA}].concat(contextPrompt()?[{role:'system',content:contextPrompt()}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
-    var body={provider:provider,messages:msgs,temperature:0.75,max_tokens:250};
+    var body={provider:provider,messages:msgs,temperature:0.6,max_tokens:250};
     if(provider==='custom'){body.baseUrl=(S.customUrl||'').trim();body.model=(S.customModel||'').trim()}
     if(provider==='groq'){body.model=groqModel()}
     if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(body.model))body.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(body.model))body.reasoning_effort='low'}
