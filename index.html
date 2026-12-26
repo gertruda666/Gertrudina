@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v54">
+<meta name="gtr-version" content="2026-12-26-prompt-v55">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -254,6 +254,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <button id="astro-day" class="btn" type="button">Получить предсказание</button>
         <div id="astro-day-out" class="magic-out"></div>
         <button id="astro-day-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить в дневник</button>
+        <button id="astro-week" class="btn" type="button" style="margin-top:6px">Прогноз на неделю</button>
       </div>
       <div class="setgroup">
         <div class="lbl">Гадание на таро</div>
@@ -419,6 +420,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <input id="tz-in" value="Europe/Moscow" readonly>
         <button id="tz-save" class="btn" type="button">Сохранить часовой пояс</button>
         <p class="dgr" id="init-status"></p>
+        <div class="lbl" style="margin-top:10px">Утреннее сообщение</div>
+        <div class="seg">
+          <button id="morn-on" type="button">Вкл</button>
+          <button id="morn-off" type="button">Выкл</button>
+        </div>
         <div class="lbl" style="margin-top:10px">Напоминания</div>
         <div class="row">
           <input id="rem-text" placeholder="Текст напоминания">
@@ -491,7 +497,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -678,7 +684,7 @@ function groqKey(){
 function tryLogin(){
   var v=$('pwd').value;
   if(v===PASS){
-    S=load();$('login').hidden=true;$('app').hidden=false;renderAll();
+    S=load();$('login').hidden=true;$('app').hidden=false;renderAll();setTimeout(maybeMorningMessage,1200);
     setTimeout(runInitiative,15000);
     try{localStorage.setItem('gtr_logged','1')}catch(e){}
   }else{
@@ -1093,6 +1099,25 @@ function renderSavedMagic(){
     save();renderSavedMagic();
   })});
 }
+async function maybeMorningMessage(){
+  try{
+    if(!S.initiative||!S.initiative.morningMessage)return;
+    var now=new Date();
+    var h=now.getHours();
+    if(h<5||h>=12)return;
+    var today=okDate(now);
+    if(S.lastMorningDate===today)return;
+    var prov=null,cands=providerCandidates(S.provider);
+    for(var ci=0;ci<cands.length;ci++){if(providerReady(cands[ci])){prov=cands[ci];break}}
+    if(!prov)return;
+    var q='Доброе утро. Сегодня '+today+'. Дай короткое утреннее приветствие (1–2 предложения) и один совет на день, мягко и поддерживающе, в характере Гертруды. Не пугай.';
+    var r=await magicAsk(q,200);
+    if(!r||r.err)return;
+    S.lastMorningDate=today;
+    var msg={role:'assistant',content:r.text,ts:Date.now()};
+    S.chat.push(msg);renderChat();save();
+  }catch(e){}
+}
 function astroInputs(){
   var date=$('astro-date').value,time=$('astro-time').value||'12:00',tz=parseFloat($('astro-tz').value),lat=parseFloat($('astro-lat').value),lon=parseFloat($('astro-lon').value),city=$('astro-city').value.trim();
   if(!date)return {err:'Укажи дату рождения.'};
@@ -1136,6 +1161,21 @@ if($('astro-day-save'))$('astro-day-save').addEventListener('click',function(){
   var t=$('astro-day-out')?$('astro-day-out').textContent.trim():'';
   if(!t||t==='Смотрит в небо…'){notice('Сначала получи предсказание.');return}
   saveMagicEntry('day','Предсказание на '+okDate(new Date()),t);
+});
+if($('astro-week'))$('astro-week').addEventListener('click',async function(){
+  var out=$('astro-day-out'),btn=this;
+  btn.disabled=true;out.className='magic-out';out.textContent='Смотрит в небо…';
+  var now=new Date();
+  var days=[];
+  for(var i=0;i<7;i++){var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);days.push(okDate(d)+' ('+d.toLocaleDateString('ru-RU',{weekday:'short'})+')')}
+  var jdNow=now.getTime()/86400000+2440587.5;
+  var tr=planetLons(jdNow-2451543.5);
+  var trText=Object.keys(tr).map(function(n){return n+': '+signDegMin(tr[n])}).join('; ');
+  var q='Дай прогноз на неделю по дням. Даты: '+days.join(', ')+'. Текущие транзиты (сегодня): '+trText+'. '+(S.astro.chart?'Учитывай мою натальную карту. ':'')+'Формат: по каждому дню 1–2 предложения (настроение/дела), мягко и поддерживающе, без нагнетания плохого. В конце — главная мысль недели. Пиши живо, по-дружески, коротко.';
+  var r=await magicAsk(q,900);
+  btn.disabled=false;
+  if(r.err){out.className='magic-out err';out.textContent=r.err;return}
+  out.className='magic-out';out.textContent=r.text;
 });
 function okDate(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
 function buildDeck(){
@@ -1346,10 +1386,14 @@ function renderSettings(){
   renderVoiceUI();
   renderAvaUI();
   // инициатива и уведомления
-  if(!S.initiative)S.initiative={enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]};
+  if(!S.initiative)S.initiative={enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false};
+  if(typeof S.initiative.morningMessage!=='boolean')S.initiative.morningMessage=false;
+  if(typeof S.lastMorningDate!=='string')S.lastMorningDate='';
   if(!S.personality)S.personality={talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0};
   $('init-on').classList.toggle('act',!!S.initiative.enabled);
   $('init-off').classList.toggle('act',!S.initiative.enabled);
+  if($('morn-on'))$('morn-on').classList.toggle('act',!!S.initiative.morningMessage);
+  if($('morn-off'))$('morn-off').classList.toggle('act',!S.initiative.morningMessage);
   $('init-freq').value=S.initiative.freq||'normal';
   $('quiet-start').value=S.initiative.quietStart||'22:00';
   $('quiet-end').value=S.initiative.quietEnd||'09:00';
@@ -1409,6 +1453,8 @@ $('voice-pick').addEventListener('change',function(){S.voicePick=this.value;save
 function initTopics(){if(!S.initiative.topics)S.initiative.topics={events:true,stories:true,support:true,chat:true}}
 $('init-on').addEventListener('click',function(){S.initiative.enabled=true;save();renderSettings()});
 $('init-off').addEventListener('click',function(){S.initiative.enabled=false;save();renderSettings()});
+if($('morn-on'))$('morn-on').addEventListener('click',function(){S.initiative.morningMessage=true;save();renderSettings()});
+if($('morn-off'))$('morn-off').addEventListener('click',function(){S.initiative.morningMessage=false;save();renderSettings()});
 $('init-freq').addEventListener('change',function(){S.initiative.freq=this.value;save()});
 $('quiet-start').addEventListener('change',function(){S.initiative.quietStart=this.value;save()});
 $('quiet-end').addEventListener('change',function(){S.initiative.quietEnd=this.value;save()});
@@ -2538,7 +2584,7 @@ micEl.addEventListener('contextmenu',function(e){e.preventDefault()});
 // если уже входила — не спрашивать пароль заново
 try{
   if(localStorage.getItem('gtr_logged')==='1'){
-    $('login').hidden=true;$('app').hidden=false;renderAll();
+    $('login').hidden=true;$('app').hidden=false;renderAll();setTimeout(maybeMorningMessage,1200);
     setTimeout(runInitiative,15000);
   }
 }catch(e){}
