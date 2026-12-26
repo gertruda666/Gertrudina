@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v41">
+<meta name="gtr-version" content="2026-12-26-prompt-v42">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -283,7 +283,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button id="af-on" type="button">Вкл</button>
           <button id="af-off" type="button">Выкл</button>
         </div>
-        <p class="dgr">Если выбранный провайдер молчит, лимит кончился или ключ не сработал — чат сам попробует остальных, у кого есть ключ. Выбранный вручную провайдер при этом не меняется.</p>
+        <p class="dgr">Если выбранный провайдер молчит, лимит кончился или ключ не сработал — чат сам попробует Cloudflare или Groq, у кого есть ключ. Выбранный вручную провайдер при этом не меняется.</p>
       </div>
       <div class="setgroup" id="custom-group" hidden>
         <div class="lbl">Адрес API</div>
@@ -625,7 +625,7 @@ function providerReady(p){
 function providerCandidates(primary){
   var list=[primary];
   if(S.autoFallback!==false){
-    var order=['cf','groq','zai','giga','custom'];
+    var order=['cf','groq'];
     for(var i=0;i<order.length;i++){
       if(order[i]!==primary&&providerReady(order[i]))list.push(order[i]);
     }
