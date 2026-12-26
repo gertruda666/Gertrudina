@@ -1525,7 +1525,7 @@ async function processOne(m){
       if(prov==='groq'||prov==='zai'||prov==='custom'){b.frequency_penalty=0.3;b.presence_penalty=0.2}
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
       if(prov==='groq'){b.model=groqModel()}
-      if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel()}
+      if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/gpt-oss/i.test(b.model))b.reasoning_effort='low'}
       return b;
     };
     // Основной провайдер — ГигаЧат. Если он не ответил, тихо пробуем Z.ai, если ключ есть.
@@ -1618,7 +1618,7 @@ async function runInitiative(){
     if(provider==='groq'||provider==='zai'||provider==='custom'){body.frequency_penalty=0.3;body.presence_penalty=0.2}
     if(provider==='custom'){body.baseUrl=(S.customUrl||'').trim();body.model=(S.customModel||'').trim()}
     if(provider==='groq'){body.model=groqModel()}
-    if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel()}
+    if(provider==='cf'){body.accountId=(S.cfAccount||'').trim();body.model=cfModel();if(/gpt-oss/i.test(body.model))body.reasoning_effort='low'}
     lastTimeoutMs=attemptTimeout(provider);
     var res=await apiFetch(body,key,provider,lastTimeoutMs);
     if(!res||res.net||!res.r||!res.r.ok)return;

@@ -58,6 +58,7 @@ exports.handler = async (event) => {
     };
     if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
     if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
+    if (data.reasoning_effort && /gpt-oss/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
 
     const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions', {
       method: 'POST',
