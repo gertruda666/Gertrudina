@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v48">
+<meta name="gtr-version" content="2026-12-26-prompt-v49">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -288,6 +288,14 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         </div>
         <p class="dgr">Если выбранный провайдер молчит, лимит кончился или ключ не сработал — чат сам попробует Cloudflare или Groq, у кого есть ключ. Выбранный вручную провайдер при этом не меняется.</p>
       </div>
+      <div class="setgroup">
+        <div class="lbl">Автопамять: сама запоминает факты из разговора</div>
+        <div class="seg">
+          <button id="am-on" type="button">Вкл</button>
+          <button id="am-off" type="button">Выкл</button>
+        </div>
+        <p class="dgr">После ответа Гертруда тихо спрашивает у модели, есть ли в твоём сообщении новый факт о тебе, и сама добавляет его в «Память». Лишнее можно удалить там же крестиком. Это тратит немного лимита модели.</p>
+      </div>
       <div class="setgroup" id="custom-group" hidden>
         <div class="lbl">Адрес API</div>
         <input id="custom-url" placeholder="Например: https://api.deepseek.com или https://openrouter.ai/api/v1">
@@ -476,7 +484,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[]},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -524,6 +532,7 @@ function load(){
     if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
     if(s.moodReview&&typeof s.moodReview!=='object')s.moodReview=null;
     if(typeof s.autoFallback!=='boolean')s.autoFallback=true;
+    if(typeof s.autoMemory!=='boolean')s.autoMemory=true;
     s.trackers=arr(s.trackers).filter(function(x){return x&&typeof x==='object'});
     if(!s.astro||typeof s.astro!=='object')s.astro={};
     if(typeof s.astro.date!=='string')s.astro.date='';
@@ -1256,6 +1265,8 @@ function renderSettings(){
   $('prov-custom').classList.toggle('act',S.provider==='custom');
   if($('af-on'))$('af-on').classList.toggle('act',S.autoFallback!==false);
   if($('af-off'))$('af-off').classList.toggle('act',S.autoFallback===false);
+  if($('am-on'))$('am-on').classList.toggle('act',S.autoMemory!==false);
+  if($('am-off'))$('am-off').classList.toggle('act',S.autoMemory===false);
   if($('cf-group'))$('cf-group').hidden=(S.provider!=='cf');
   if($('cf-account'))$('cf-account').value=S.cfAccount||'';
   if($('cf-model'))$('cf-model').value=cfModel();
@@ -1303,6 +1314,8 @@ $('prov-cf').addEventListener('click',function(){S.provider='cf';save();renderSe
 $('prov-custom').addEventListener('click',function(){S.provider='custom';save();renderSettings()});
 if($('af-on'))$('af-on').addEventListener('click',function(){S.autoFallback=true;save();renderSettings()});
 if($('af-off'))$('af-off').addEventListener('click',function(){S.autoFallback=false;save();renderSettings()});
+if($('am-on'))$('am-on').addEventListener('click',function(){S.autoMemory=true;save();renderSettings()});
+if($('am-off'))$('am-off').addEventListener('click',function(){S.autoMemory=false;save();renderSettings()});
 if($('cf-save'))$('cf-save').addEventListener('click',function(){
   S.cfAccount=$('cf-account').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.cfModel=$('cf-model').value;
@@ -1704,7 +1717,7 @@ function contextPrompt(lastUser){
     var now=new Date();
     parts.push('Текущее местное время: '+now.toLocaleString('ru-RU',{timeZone:tz})+' ('+tz+')');
   }catch(e){}
-  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ):\n'+S.memory.slice(-5).map(function(m){return '- '+m}).join('\n'));
+  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ):\n'+S.memory.slice(0,8).map(function(m){return '- '+m}).join('\n'));
   if(S.lore.length)parts.push('Лор о жизни хозяйки — это СПРАВКА, а не тема для разговора:\n'+S.lore.slice(-5).map(function(m){return '- '+m}).join('\n')+'\nПравила работы с лором: не поднимай темы из лора сама, не спрашивай «как там …» про людей, животных и вещи из лора, не вставляй их в ответ ради красного словца. Используй лор, только если она сама про это спросила или написала, и только к месту. Не пересказывай лор и не показывай, что помнишь каждый пункт. Не уверена, уместно ли — молчи про него.');
   try{
     var ml=S.moodLog||{},today=new Date(),ms=[];
@@ -1860,6 +1873,50 @@ async function requestWithRetries(provider,key,buildBody){
     if(attempt<MAX_ATTEMPTS-1)await wait(RETRY_PAUSE);
   }
   return res;
+}
+// Автопамять: после ответа тихо просим модель вытащить новые факты о пользовательнице и кладём их в «Память».
+async function extractAutoMemory(userText,replyText){
+  try{
+    if(S.autoMemory===false)return;
+    userText=String(userText||'').trim();
+    replyText=String(replyText||'').trim();
+    if(userText.length<4)return;
+    var cands=providerCandidates(S.provider),prov=null;
+    for(var ci=0;ci<cands.length;ci++){if(providerReady(cands[ci])){prov=cands[ci];break}}
+    if(!prov)return;
+    var existing=(S.memory||[]).map(function(m){return '- '+m}).join('\n');
+    var prompt='Реплика пользователя: «'+userText.slice(0,1200)+'»\nОтвет собеседника (только для понимания смысла): «'+replyText.slice(0,800)+'»\n\nУже есть в памяти:\n'+(existing||'(пусто)')+'\n\nЗадача: найди в реплике пользователя новые устойчивые факты о ней (имя, близкие люди, питомцы, работа, привычки, вкусы, планы, здоровье, важные события). Верни только новые факты, по одному на строку, каждый начинай с «- ». Не больше 2 фактов. Пиши коротко, от третьего лица («её зовут…», «любит…»). Не выдумывай и не повторяй то, что уже есть в памяти. Если новых фактов нет — верни ровно НЕТ.';
+    var msgs=[{role:'system',content:'Ты — модуль памяти. Ты не разговариваешь, а только коротко сохраняешь факты. Отвечай списком фактов или словом НЕТ, без пояснений.'},{role:'user',content:prompt}];
+    var build=function(pr){
+      var b={provider:pr,messages:msgs,temperature:0.2,max_tokens:160};
+      if(pr==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
+      if(pr==='groq'){b.model=groqModel()}
+      if(pr==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='low'}
+      return b;
+    };
+    var key=prov==='groq'?groqKey():keyFor(prov);
+    if(!key)return;
+    var res=await requestWithRetries(prov,key,build);
+    if(!isOk(res)||!answerText(res))return;
+    var txt=answerText(res).trim();
+    if(!txt||/^нет[.!]?$/i.test(txt))return;
+    var norm=function(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim()};
+    var have={};(S.memory||[]).forEach(function(m){have[norm(m)]=1});
+    var added=0;
+    txt.split(/\r?\n/).forEach(function(line){
+      var f=line.replace(/^[\s\-–—•*]+/,'').replace(/^\d+[.)]\s*/,'').trim();
+      if(!f||f.length<4||f.length>140)return;
+      if(/^нет[.!]?$/i.test(f))return;
+      var k=norm(f);
+      if(!k||have[k])return;
+      have[k]=1;
+      S.memory.unshift(f);added++;
+    });
+    if(!added)return;
+    if(S.memory.length>60)S.memory=S.memory.slice(0,60);
+    save();
+    renderMem();
+  }catch(e){}
 }
 function logFail(res,prov){
   var status='нет ответа',up=0,txt='';
@@ -2034,6 +2091,7 @@ async function processOne(m){
       }else{
         addAssistant(gotRaw,true);
       }
+      if(typeof setTimeout==='function')setTimeout(function(){extractAutoMemory(lastUser,gotRaw)},700);
       return;
     }
     rmBubble(w);w=null;
