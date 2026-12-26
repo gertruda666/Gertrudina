@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-26-prompt-v58">
+<meta name="gtr-version" content="2026-12-26-prompt-v59">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -191,7 +191,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 </div>
 
 <div id="app" hidden>
-  <header><div class="face" id="hface">🎀</div><b>ШО?</b><span class="ver-badge" id="ver-badge"></span><button id="hdr-gear" class="hdr-gear" type="button" aria-label="Настройки" title="Настройки"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></header>
+  <header><div class="face" id="hface">🎀</div><b>ШО?</b><span class="ver-badge" id="ver-badge"></span><button id="hdr-photo" class="hdr-gear" type="button" aria-label="Фото дня" title="Фото дня" style="margin-right:6px">📷</button>
+<button id="hdr-gear" class="hdr-gear" type="button" aria-label="Настройки" title="Настройки"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></header>
   <div id="store-warn" class="storewarn" hidden></div>
   <main id="main">
     <section id="tab-chat">
@@ -249,6 +250,29 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div class="lbl">Совет Гертруды по фазе</div>
         <button id="cycle-advice" class="btn" type="button">Получить совет</button>
         <div id="cycle-advice-out" class="magic-out"></div>
+      </div>
+    </section>
+    <section id="tab-photo" hidden>
+      <h2>Фото дня</h2>
+      <p class="hint">Одно фото каждый день. В конце года — коллаж.</p>
+      <div class="setgroup">
+        <div class="lbl">Сегодня</div>
+        <div id="photo-today" class="magic-out"></div>
+        <div class="row" style="margin-top:6px">
+          <button id="photo-cam" class="btn" type="button">Сделать фото</button>
+          <button id="photo-gal" class="btn" type="button">Из галереи</button>
+        </div>
+        <input type="file" id="photo-cam-file" accept="image/*" capture="environment" hidden>
+        <input type="file" id="photo-gal-file" accept="image/*" hidden>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Все фото (<span id="photo-count">0</span>)</div>
+        <div id="photo-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Коллаж за год</div>
+        <button id="photo-collage" class="btn" type="button">Сделать коллаж</button>
+        <div id="photo-collage-out" class="magic-out"></div>
       </div>
     </section>
     <section id="tab-mood" hidden>
@@ -513,6 +537,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-chat" class="act" type="button"><span class="ico">💬</span><span>Важный разговор</span></button>
     <button data-tab="tab-mem" type="button"><span class="ico">🧠</span><span>Память</span></button>
     <button data-tab="tab-mood" type="button"><span class="ico">🌸</span><span>Настроение</span></button>
+    <button data-tab="tab-photo" type="button"><span class="ico">📷</span><span>Фото</span></button>
     <button data-tab="tab-cycle" type="button"><span class="ico">🩸</span><span>Цикл</span></button>
     <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
   </nav>
@@ -532,7 +557,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,cycle:{periods:[],length:28},autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:true,autoMemory:true,astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -578,6 +603,7 @@ function load(){
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
     if(!s.moodLog||typeof s.moodLog!=='object'||Array.isArray(s.moodLog))s.moodLog={};
+    if(!Array.isArray(s.photoOfDay))s.photoOfDay=[];
     if(!s.cycle||typeof s.cycle!=='object'||Array.isArray(s.cycle))s.cycle={periods:[],length:28};
     if(!Array.isArray(s.cycle.periods))s.cycle.periods=[];
     if(Array.isArray(s.cycle.starts)){s.cycle.starts.forEach(function(d){s.cycle.periods.push({start:d,end:''})});delete s.cycle.starts}
@@ -736,7 +762,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-mood','tab-cycle','tab-set','tab-magic'];
+var tabs=['tab-chat','tab-mem','tab-mood','tab-photo','tab-cycle','tab-set','tab-magic'];
 function applyTheme(){
   var t=S.theme||'auto';
   var dark=false;
@@ -817,8 +843,9 @@ var navBtns=document.querySelectorAll('.nav button');
 for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'))})})(navBtns[ni])}
 var _hdrGear=$('hdr-gear');
 if(_hdrGear)_hdrGear.addEventListener('click',function(){showTab('tab-set')});
+var _hdrPhoto=$('hdr-photo');if(_hdrPhoto)_hdrPhoto.addEventListener('click',function(){showTab('tab-photo')});
 
-function renderAll(){renderMem();renderLore();renderMood();renderCycle();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderMood();renderPhoto();renderCycle();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
 // --- память ---
 function renderMem(){
@@ -1029,6 +1056,100 @@ if($('cycle-advice'))$('cycle-advice').addEventListener('click',async function()
   btn.disabled=false;
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
   out.className='magic-out';out.textContent=r.text;
+});
+
+function compressPhoto(file,cb){
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var max=400;
+      var w=im.width,h=im.height;
+      if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max}else{w=Math.round(w*max/h);h=max}}
+      var c=document.createElement('canvas');c.width=w;c.height=h;
+      var ctx=c.getContext('2d');ctx.drawImage(im,0,0,w,h);
+      cb(c.toDataURL('image/jpeg',0.7));
+    };
+    im.onerror=function(){cb(null)};
+    im.src=rd.result;
+  };
+  rd.onerror=function(){cb(null)};
+  rd.readAsDataURL(file);
+}
+function photoTodayKey(){return mkDateKey(new Date())}
+function photoTodayEntry(){
+  var k=photoTodayKey();
+  for(var i=0;i<S.photoOfDay.length;i++)if(S.photoOfDay[i].date===k)return S.photoOfDay[i];
+  return null;
+}
+function renderPhoto(){
+  var todayEl=$('photo-today');
+  var grid=$('photo-grid');
+  var countEl=$('photo-count');
+  if(countEl)countEl.textContent=S.photoOfDay.length;
+  if(todayEl){
+    var e=photoTodayEntry();
+    if(e){
+      todayEl.innerHTML='<img src="'+e.photo+'" style="max-width:100%;border-radius:12px" alt="фото дня">';
+    }else{
+      todayEl.textContent='Сегодня ещё нет фото.';
+    }
+  }
+  if(grid){
+    grid.innerHTML='';
+    S.photoOfDay.slice().reverse().forEach(function(p){
+      var im=document.createElement('img');
+      im.src=p.photo;im.alt=p.date;im.title=p.date;
+      im.style.width='100%';im.style.aspectRatio='1';im.style.objectFit='cover';im.style.borderRadius='6px';
+      grid.appendChild(im);
+    });
+  }
+}
+function addPhotoToday(dataURL){
+  if(!dataURL)return;
+  var k=photoTodayKey();
+  var found=false;
+  for(var i=0;i<S.photoOfDay.length;i++){
+    if(S.photoOfDay[i].date===k){S.photoOfDay[i].photo=dataURL;found=true;break}
+  }
+  if(!found)S.photoOfDay.push({date:k,photo:dataURL});
+  save();renderPhoto();
+}
+if($('photo-cam'))$('photo-cam').addEventListener('click',function(){$('photo-cam-file').click()});
+if($('photo-gal'))$('photo-gal').addEventListener('click',function(){$('photo-gal-file').click()});
+if($('photo-cam-file'))$('photo-cam-file').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(!f)return;compressPhoto(f,function(d){if(d)addPhotoToday(d);else notice('Не удалось обработать фото.')})});
+if($('photo-gal-file'))$('photo-gal-file').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(!f)return;compressPhoto(f,function(d){if(d)addPhotoToday(d);else notice('Не удалось обработать фото.')})});
+if($('photo-collage'))$('photo-collage').addEventListener('click',function(){
+  var out=$('photo-collage-out'),btn=this;
+  if(!S.photoOfDay.length){out.className='magic-out err';out.textContent='Пока нет фото.';return}
+  btn.disabled=true;out.className='magic-out';out.textContent='Собираю коллаж…';
+  var photos=S.photoOfDay.slice();
+  var cols=4;
+  var cell=120;
+  var rows=Math.ceil(photos.length/cols);
+  var canvas=document.createElement('canvas');
+  canvas.width=cols*cell;canvas.height=rows*cell;
+  var ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var loaded=0;
+  photos.forEach(function(p,idx){
+    var im=new Image();
+    im.onload=function(){
+      var c=idx%cols,r=Math.floor(idx/cols);
+      ctx.drawImage(im,c*cell,r*cell,cell,cell);
+      loaded++;
+      if(loaded===photos.length){
+        var url=canvas.toDataURL('image/png');
+        var a=document.createElement('a');a.href=url;a.download='collage-'+new Date().getFullYear()+'.png';
+        document.body.appendChild(a);a.click();document.body.removeChild(a);
+        btn.disabled=false;out.className='magic-out';out.textContent='Коллаж скачан ('+photos.length+' фото).';
+        // комментарий Гертруды
+        magicAsk('Я собрала коллаж из '+photos.length+' фото за год. Прокомментируй одним-двумя предложениями в своём характере.',300).then(function(r){if(r&&r.text){out.textContent+=' '+r.text}});
+      }
+    };
+    im.onerror=function(){loaded++;if(loaded===photos.length){btn.disabled=false;out.textContent='Готово, но некоторые фото не загрузились.'}};
+    im.src=p.photo;
+  });
 });
 
 // --- астрология: натальная карта, таро, сны, предсказание ---
