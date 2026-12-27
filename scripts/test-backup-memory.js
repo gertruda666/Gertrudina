@@ -155,7 +155,7 @@ function check(name, cond, extra) {
 
   // v104 (main): старый код читает новую копию и сохраняет её без потери пользовательских данных
   try {
-    const oldHtml = execFileSync('git', ['show', 'main:index.html'], { cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+    const oldHtml = execFileSync('git', ['show', '80e028b:index.html'], { cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
     const om = oldHtml.match(/<script>\s*\(function\(\)\{([\s\S]*?)\}\)\(\);\s*<\/script>\s*<\/body>/);
     if (om) {
       const old = makeHarness(om[1], true);

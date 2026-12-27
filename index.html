@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-27-prompt-v106">
+<meta name="gtr-version" content="2026-12-27-prompt-v108">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -591,6 +591,17 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <p class="dgr" style="margin:0" id="prompt-version"></p>
       </div>
       <div class="setgroup">
+        <div class="lbl">Семантический поиск</div>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sem-search-toggle"> Использовать смысловой поиск (загрузит модель ~25 МБ по требованию)</label>
+        <p class="dgr" id="sem-search-status" style="margin:6px 0 0 0">Выключено. Лексический поиск работает всегда.</p>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Мастер настройки</div>
+        <div id="onboarding-box" class="dgr" style="white-space:pre-wrap;margin:0 0 8px 0"></div>
+        <button id="onboarding-run" class="btn secondary" type="button">Проверить готовность</button>
+        <p class="dgr">Шаги: проверка хранилища, выбор провайдера, подключение ключа, создание копии. Необязательные шаги можно пропустить.</p>
+      </div>
+      <div class="setgroup">
         <button id="wipe" class="btn danger" type="button">Стереть все данные</button>
         <p class="dgr">Удалит память, лор, трекер настроения, астрологию и переписку из этого браузера.</p>
       </div>
@@ -623,7 +634,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoSelect:false,autoMemory:true,reserveAllowed:{groq:false,cf:false,zai:false,giga:false,custom:false},memoryTrash:[],stateLog:[],lastState:null,reserveCooldown:null,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoSelect:false,autoMemory:true,reserveAllowed:{groq:false,cf:false,zai:false,giga:false,custom:false},memoryTrash:[],stateLog:[],lastState:null,reserveCooldown:null,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,lastMoodChange:0,semanticSearch:false,lastQueryEmbedding:null,chatSummaries:{},resourceUsage:{},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -667,6 +678,11 @@ function load(){
     if(!s.theme)s.theme='auto';
     if(!s.bg)s.bg='pink';
     if(s.mood!=='Хреново'&&s.mood!=='Обсираем'&&s.mood!=='Ржем'&&s.mood!=='Нормальное')s.mood=null;
+    if(typeof s.lastMoodChange!=='number')s.lastMoodChange=0;
+    if(typeof s.semanticSearch!=='boolean')s.semanticSearch=false;
+    if(!Array.isArray(s.lastQueryEmbedding))s.lastQueryEmbedding=null;
+    if(!s.chatSummaries||typeof s.chatSummaries!=='object'||Array.isArray(s.chatSummaries))s.chatSummaries={};
+    if(!s.resourceUsage||typeof s.resourceUsage!=='object'||Array.isArray(s.resourceUsage))s.resourceUsage={};
     // Память не удаляем и не переписываем при загрузке: старые строки остаются как есть,
     // новые записи могут быть объектами {id,text,kind,pinned,...}.
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'||(x&&typeof x==='object'&&typeof x.text==='string'&&x.text.trim())});
@@ -779,6 +795,7 @@ function ensureChats(s){
 }
 var S=load();
 ensureChats(S);
+decayEmotionalState();
 // Флаг сессии: ?model=... (или ?groq_model=...) переопределяет модель Groq и сохраняется в localStorage.
 try{
   var _qp=new URLSearchParams(location.search||'');
@@ -815,6 +832,29 @@ function providerModel(p){
   return 'модель';
 }
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+// Единый менеджер бесплатных лимитов (оценки, не реальные остатки провайдера).
+function recordResourceUsage(provider,kind,amount){
+  try{
+    if(!S.resourceUsage||typeof S.resourceUsage!=='object')S.resourceUsage={};
+    var p=String(provider||'unknown');
+    if(!S.resourceUsage[p])S.resourceUsage[p]={day:todayKey(),requests:0,inTokens:0,outTokens:0,errors429:0,lastErrorAt:0};
+    var r=S.resourceUsage[p];
+    if(r.day!==todayKey()){r.day=todayKey();r.requests=0;r.inTokens=0;r.outTokens=0;r.errors429=0}
+    if(kind==='request')r.requests+=(amount||1);
+    if(kind==='in')r.inTokens+=(amount||0);
+    if(kind==='out')r.outTokens+=(amount||0);
+    if(kind==='429'){r.errors429++;r.lastErrorAt=Date.now()}
+    setTimeout(save,0);
+  }catch(e){}
+}
+function resourceSummary(){
+  var out=[];
+  Object.keys(S.resourceUsage||{}).forEach(function(p){
+    var r=S.resourceUsage[p];
+    out.push(p+': req '+r.requests+', in ~'+r.inTokens+', out ~'+r.outTokens+', 429: '+r.errors429);
+  });
+  return out.join('\n')||'Нет данных.';
+}
 // Локальный счётчик запросов к модели: это оценка, а не данные провайдера.
 var turnReqCounter=null;
 function countRequest(){
@@ -1070,10 +1110,157 @@ function findDuplicateMemory(text,ignoreIndex){
   }
   return -1;
 }
+var MEM_NEG={не:1,нет:1,нельзя:1,никогда:1,ни:1,без:1,против:1,отрицаю:1};
+function memoryHasNegation(t){
+  var words=String(t||'').toLowerCase().replace(/ё/g,'е').split(/[^a-zа-я0-9]+/);
+  return words.some(function(w){return MEM_NEG[w]});
+}
+function memoryTokenSet(t){
+  var s={};memTokens(t).forEach(function(x){s[x]=1});
+  return s;
+}
+function tokenCosine(a,b){
+  var sa=memoryTokenSet(a),sb=memoryTokenSet(b);
+  var ka=Object.keys(sa),kb=Object.keys(sb);
+  if(!ka.length||!kb.length)return 0;
+  var inter=0;
+  ka.forEach(function(k){if(sb[k])inter++});
+  // косинус множеств (Джаккард-подобная оценка)
+  return inter/Math.sqrt(ka.length*kb.length);
+}
+function tokenOverlap(a,b){
+  var sa=memoryTokenSet(a),sb=memoryTokenSet(b),n=0,ta=Object.keys(sa).length;
+  Object.keys(sa).forEach(function(k){if(sb[k])n++});
+  return ta?n/ta:0;
+}
+function detectContradictionText(a,b){
+  a=String(a||'');b=String(b||'');
+  if(!a.trim()||!b.trim())return false;
+  var ov=tokenOverlap(a,b);
+  if(ov<0.45)return false;
+  // противоположная полярность отрицания
+  if(memoryHasNegation(a)!==memoryHasNegation(b))return true;
+  // числа: если общие слова, но разные числа — противоречие
+  var na=a.match(/\d+/g)||[],nb=b.match(/\d+/g)||[];
+  if(na.length&&nb.length&&na.join(',')!==nb.join(',')&&ov>=0.5)return true;
+  return false;
+}
+function memoryIsStale(item){
+  var o=normalizeMemoryItem(item);
+  if(!o)return false;
+  if(o.stale)return true;
+  if(o.currentness<0.35)return true;
+  var base=o.eventDate||o.createdAt;
+  if(base&&isFinite(base)){
+    var days=(Date.now()-base)/86400000;
+    if(days>365&&o.importance<3)return true;
+  }
+  return false;
+}
+function memoryLink(a,b,rel,w){
+  a=normalizeMemoryItem(a);b=normalizeMemoryItem(b);
+  if(!a||!b||a.id===b.id)return;
+  if(!a.links.some(function(x){return x.id===b.id}))a.links.push({id:b.id,rel:rel||'related',w:isFinite(w)?w:1});
+  if(!b.links.some(function(x){return x.id===a.id}))b.links.push({id:a.id,rel:rel||'related',w:isFinite(w)?w:1});
+}
+function findContradictionsInMemory(list){
+  var out=[];
+  list=(list||[]).map(normalizeMemoryItem).filter(Boolean);
+  for(var i=0;i<list.length;i++){
+    for(var j=i+1;j<list.length;j++){
+      if(list[i].archived||list[j].archived)continue;
+      if(detectContradictionText(list[i].text,list[j].text)){
+        out.push({a:list[i].id,b:list[j].id});
+        list[i].contradiction=true;list[j].contradiction=true;
+      }
+    }
+  }
+  return out;
+}
+function findDuplicatesInMemory(list){
+  var out=[];
+  list=(list||[]).map(normalizeMemoryItem).filter(Boolean);
+  for(var i=0;i<list.length;i++){
+    for(var j=i+1;j<list.length;j++){
+      if(list[i].archived||list[j].archived)continue;
+      var n1=normMemText(list[i].text),n2=normMemText(list[j].text);
+      if(!n1||!n2)continue;
+      if(n1===n2||isRepeatText(n1,n2))out.push({a:list[i].id,b:list[j].id});
+    }
+  }
+  return out;
+}
+function memorySelectionExplain(){
+  var s=S.lastMemorySelection;
+  if(!s||!Array.isArray(s.items)||!s.items.length)return 'Пока ничего не выбиралось.';
+  var lines=['Запрос: «'+String(s.q||'').slice(0,120)+'»','Выбранные воспоминания:'];
+  s.items.forEach(function(it,i){
+    lines.push((i+1)+'. '+it.text+' (оценка '+it.score+') — '+(it.reasons&&it.reasons.length?it.reasons.join(', '):'без явных совпадений'));
+  });
+  return lines.join('\n');
+}
+function decayEmotionalState(){
+  try{
+    if(!S||!S.mood)return;
+    var base=S.lastMoodChange||0;
+    if(base&&Date.now()-base>24*3600*1000){S.mood=null;S.lastMoodChange=0;save()}
+  }catch(e){}
+}
 function memNote(t){var el=$('mem-note');if(el){el.textContent=t||'';el.style.color=''}}
+function memoryLayerForKind(k){
+  k=String(k||'fact');
+  if(k==='assumption')return 'short';
+  if(k==='event')return 'episodic';
+  if(k==='concept'||k==='semantic')return 'semantic';
+  if(k==='biography'||k==='autobiographical')return 'autobiographical';
+  if(k==='preference')return 'preference';
+  if(k==='plan'||k==='future')return 'future';
+  if(k==='archive'||k==='archived')return 'archive';
+  return 'long';
+}
+function memoryStatusForKind(k,source){
+  k=String(k||'fact');
+  if(k==='assumption')return 'assumption';
+  if(k==='fiction')return 'fiction';
+  if(source==='inference')return 'inference';
+  if(source==='model')return 'inference';
+  return 'confirmed';
+}
+function normalizeMemoryItem(item){
+  if(item==null)return null;
+  if(typeof item==='string'){
+    item={text:item};
+  }
+  if(typeof item!=='object')return null;
+  var o=Object.assign({},item);
+  if(!o.id)o.id='m'+Date.now()+Math.floor(Math.random()*1000);
+  o.text=memText(o);
+  if(!o.kind)o.kind='fact';
+  if(typeof o.pinned!=='boolean')o.pinned=false;
+  if(!o.source)o.source='owner';
+  if(!o.createdAt||!isFinite(o.createdAt))o.createdAt=Date.now();
+  if(!o.layer)o.layer=memoryLayerForKind(o.kind);
+  if(typeof o.importance!=='number'||!isFinite(o.importance))o.importance=o.pinned?4:2;
+  if(typeof o.currentness!=='number'||!isFinite(o.currentness))o.currentness=1;
+  if(typeof o.confidence!=='number'||!isFinite(o.confidence))o.confidence=(o.kind==='assumption'?0.4:0.8);
+  if(!o.status)o.status=memoryStatusForKind(o.kind,o.source);
+  if(!Array.isArray(o.links))o.links=[];
+  if(!Array.isArray(o.history))o.history=[];
+  if(typeof o.stale!=='boolean')o.stale=false;
+  if(typeof o.contradiction!=='boolean')o.contradiction=false;
+  if(!o.usage||typeof o.usage!=='object'||Array.isArray(o.usage))o.usage={private:false,share:false,anonymize:false};
+  if(typeof o.archived!=='boolean')o.archived=false;
+  if(!o.emotion)o.emotion=null;
+  if(o.eventDate==null)o.eventDate=null;
+  if(!Array.isArray(o.tags))o.tags=[];
+  if(!('embedding' in o))o.embedding=null;
+  if(o.archived)o.layer='archive';
+  return o;
+}
 function memObjFrom(item){
-  if(item&&typeof item==='object')return item;
-  return {id:'m'+Date.now()+Math.floor(Math.random()*1000),text:String(item||''),kind:'fact',pinned:false,source:'owner',createdAt:Date.now()};
+  var o=normalizeMemoryItem(item);
+  if(!o)o={id:'m'+Date.now()+Math.floor(Math.random()*1000),text:'',kind:'fact',pinned:false,source:'owner',createdAt:Date.now(),layer:'long',importance:2,currentness:1,confidence:0.8,status:'confirmed',links:[],history:[],stale:false,contradiction:false,usage:{private:false,share:false,anonymize:false},archived:false,emotion:null,eventDate:null,tags:[]} ;
+  return o;
 }
 var memPendingDel=null,memTrashPending=false,memTrashTimer=null;
 function renderMem(){
@@ -1082,13 +1269,32 @@ function renderMem(){
     var text=memText(item),kind=memKind(item),pinned=!!(item&&typeof item==='object'&&item.pinned);
     var li=document.createElement('li');li.className='item';
     if(pinned)li.style.borderLeft='3px solid var(--accent)';
-    var tag=document.createElement('span');tag.className='mem-tag';tag.textContent=(pinned?'★ ':'')+memKindLabel(kind);
+    var o=item&&typeof item==='object'?item:memObjFrom(item);
+    var tag=document.createElement('span');tag.className='mem-tag';tag.textContent=(pinned?'★ ':'')+memKindLabel(kind)+' · '+(o.layer||'long')+' · '+(o.status||'confirmed');
     var sp=document.createElement('span');sp.textContent=text;sp.style.whiteSpace='pre-wrap';
     var pin=document.createElement('button');pin.type='button';pin.className='mem-pin';pin.title=pinned?'Открепить':'Закрепить';pin.textContent=pinned?'📌':'📍';
     pin.addEventListener('click',function(){
       var o=memObjFrom(S.memory[ix]);o.pinned=!o.pinned;
       if(!o.id)o.id='m'+Date.now()+ix;
       S.memory[ix]=o;save();renderMem();
+    });
+    var ed=document.createElement('button');ed.type='button';ed.className='mem-edit';ed.textContent='✎';ed.title='Редактировать запись';
+    ed.addEventListener('click',function(){
+      var nv=window.prompt?window.prompt('Новый текст записи',text):null;
+      if(nv==null)return;
+      nv=String(nv).trim();if(!nv)return;
+      if(findDuplicateMemory(nv,ix)>=0){memNote('Такая запись уже есть — дубликат не добавлен.');return}
+      var oo=memObjFrom(S.memory[ix]);
+      oo.history.push({t:Date.now(),field:'text',from:oo.text,to:nv});
+      oo.text=nv;oo.stale=false;oo.contradiction=false;
+      S.memory[ix]=oo;var dups=findDuplicatesInMemory(S.memory);var cons=findContradictionsInMemory(S.memory);save();renderMem();memNote(dups.length?'Запись обновлена. Возможные дубликаты: '+dups.length+'.':(cons.length?'Запись обновлена. Возможные противоречия: '+cons.length+'.':'Запись обновлена.'));
+    });
+    var arch=document.createElement('button');arch.type='button';arch.className='mem-arch';arch.textContent=o.archived?'📦':'🗄️';arch.title=o.archived?'Восстановить из архива':'Архивировать';
+    arch.addEventListener('click',function(){
+      var oo=memObjFrom(S.memory[ix]);
+      if(!oo.archived){oo.archived=true;oo.layer='archive';oo.history.push({t:Date.now(),field:'archived',from:false,to:true});memNote('Запись архивирована (исходник сохранён).')}
+      else{oo.archived=false;oo.layer=memoryLayerForKind(oo.kind);oo.history.push({t:Date.now(),field:'archived',from:true,to:false});memNote('Запись восстановлена из архива.')}
+      S.memory[ix]=oo;save();renderMem();
     });
     var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';x.title='Удалить в корзину';
     x.addEventListener('click',function(){
@@ -1104,7 +1310,8 @@ function renderMem(){
       S.memoryTrash.unshift({id:(it&&it.id)||('t'+Date.now()),text:memText(it),kind:memKind(it),pinned:!!(it&&typeof it==='object'&&it.pinned),deletedAt:Date.now(),orig:(typeof it==='string'?it:JSON.parse(JSON.stringify(it)))});
       save();renderMem();memNote('Запись убрана в корзину — её можно вернуть.');
     });
-    li.appendChild(tag);li.appendChild(sp);li.appendChild(pin);li.appendChild(x);ul.appendChild(li);
+    li.appendChild(tag);li.appendChild(sp);li.appendChild(ed);li.appendChild(arch);li.appendChild(pin);li.appendChild(x);ul.appendChild(li);
+    if(o.archived)li.style.opacity='0.55';
   });
   renderMemTrash();
 }
@@ -1141,8 +1348,20 @@ $('mem-add').addEventListener('click',function(){
   if(findDuplicateMemory(v,-1)>=0){memNote('Такая запись уже есть в памяти — дубликат не добавлен.');return}
   var ke=$('mem-kind');var kind=(ke&&['fact','user','assumption'].indexOf(ke.value)>=0)?ke.value:'fact';
   if(!Array.isArray(S.memory))S.memory=[];
-  S.memory.unshift({id:'m'+Date.now(),text:v,kind:kind,pinned:false,source:'owner',createdAt:Date.now()});
-  save();$('mem-in').value='';memNote('');renderMem();
+  var newItem=memObjFrom({id:'m'+Date.now(),text:v,kind:kind,pinned:false,source:'owner',createdAt:Date.now()});
+  // ассоциации: связываем с похожими записями
+  (S.memory||[]).forEach(function(x){
+    var oo=normalizeMemoryItem(x);
+    if(oo&&tokenOverlap(oo.text,newItem.text)>=0.4)memoryLink(newItem,oo,'related',1);
+  });
+  S.memory.unshift(newItem);
+  var dups=findDuplicatesInMemory(S.memory);
+  var cons=findContradictionsInMemory(S.memory);
+  save();$('mem-in').value='';
+  if(dups.length)memNote('Запись добавлена. Найдены возможные дубликаты: '+dups.length+'.');
+  else if(cons.length)memNote('Запись добавлена. Найдены возможные противоречия: '+cons.length+'.');
+  else memNote('');
+  renderMem();
 });
 
 // --- лор ---
@@ -2108,6 +2327,7 @@ $('tz-save').addEventListener('click',function(){S.tz=$('tz-in').value.trim();sa
       var md=this.getAttribute('data-mood');
       var before=currentStateObj();
       S.mood=(S.mood===md)?null:md;
+      S.lastMoodChange=Date.now();
       recordStateChange('кнопка «Настроение»',before);renderSettings();
     });
   });
@@ -2198,6 +2418,8 @@ function exportMemory(){
   var state;
   try{state=JSON.parse(JSON.stringify(S))}catch(e){setBackupMsg('Не удалось собрать данные для файла: '+String((e&&e.message)||e),true);return}
   delete state.keys;delete state.apiKey;delete state.busy;
+  // Эмбеддинги не экспортируем: они пересчитываются при включении семантического поиска.
+  if(Array.isArray(state.memory))state.memory=state.memory.map(function(m){if(m&&typeof m==='object'){var c=Object.assign({},m);delete c.embedding;return c}return m});
   // Временные ключи живут отдельно (sessionKeys) и в файл не попадают.
   var pack={app:'gertruda',type:'gtr-memory-backup',version:3,format:'full',exportedAt:new Date().toISOString(),checksum:backupSum(state,3),state:state};
   try{
@@ -2901,6 +3123,61 @@ function memStem(w){
   }
   return w;
 }
+function estimateTokens(text){return Math.max(1,Math.ceil(String(text||'').length/4))}
+// Семантический поиск: ленивая загрузка компактной многоязычной модели.
+var semanticModel=null, semanticLoading=false, semanticError=null;
+async function ensureSemanticModel(){
+  if(semanticModel) return semanticModel;
+  if(semanticLoading) return null;
+  semanticLoading=true;
+  var status=$('sem-search-status');
+  if(status)status.textContent='Загрузка модели…';
+  try{
+    var mod=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+    semanticModel=await mod.pipeline('feature-extraction','Xenova/paraphrase-multilingual-MiniLM-L12-v2');
+    semanticLoading=false;
+    if(status)status.textContent='Модель загружена. Индексация памяти…';
+    await indexMemoryEmbeddings();
+    if(status)status.textContent='Готово: смысловой поиск активен.';
+    return semanticModel;
+  }catch(e){
+    semanticError=String((e&&e.message)||e);
+    semanticLoading=false;
+    S.semanticSearch=false;save();
+    var t=$('sem-search-toggle');if(t)t.checked=false;
+    if(status)status.textContent='Не удалось загрузить модель: '+semanticError+'. Используется лексический поиск.';
+    return null;
+  }
+}
+async function embedText(text){
+  if(!semanticModel)return null;
+  try{
+    var out=await semanticModel(String(text||''),{pooling:'mean',normalize:true});
+    return Array.from(out.data);
+  }catch(e){return null}
+}
+function cosineVec(a,b){
+  if(!a||!b||a.length!==b.length)return 0;
+  var dot=0,na=0,nb=0;
+  for(var i=0;i<a.length;i++){dot+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i]}
+  return dot/(Math.sqrt(na)*Math.sqrt(nb)||1);
+}
+async function indexMemoryEmbeddings(){
+  if(!semanticModel)return;
+  var list=S.memory||[];
+  for(var i=0;i<list.length;i++){
+    var o=normalizeMemoryItem(list[i]);
+    if(!o.embedding){
+      o.embedding=await embedText(memText(o));
+      list[i]=o;
+    }
+  }
+  S.memory=list;save();
+}
+async function ensureQueryEmbedding(text){
+  if(!S.semanticSearch||!semanticModel)return;
+  S.lastQueryEmbedding=await embedText(text);
+}
 function memTokens(text){
   var seen={},list=[];
   String(text||'').toLowerCase().replace(/ё/g,'е').split(/[^a-zа-я0-9]+/).forEach(function(w){
@@ -2919,43 +3196,88 @@ function relevantMemory(lu,opts){
   var maxChars=opts.maxChars||2200;
   var entries=[];
   (S.memory||[]).forEach(function(x,ix){
-    var t=memText(x);
-    if(!t||!t.trim())return;
-    entries.push({ix:ix,item:t,obj:(x&&typeof x==='object')?x:null});
+    var o=normalizeMemoryItem(x);
+    if(!o||!o.text||!o.text.trim())return;
+    if(o.archived)return; // архив не вставляем автоматически
+    if(o.usage&&o.usage.private&&!opts.allowPrivate)return; // пользовательские ограничения
+    entries.push({ix:ix,item:o.text,obj:o,reasons:[]});
   });
   if(!entries.length)return [];
   var qTokens=memTokens(lu);
   var qWords=String(lu||'').toLowerCase().replace(/ё/g,'е').split(/[^a-zа-я0-9]+/).filter(function(w){return w.length>=3&&!MEM_STOP[w]});
   var now=Date.now();
+  var mood=S.mood||null;
   entries.forEach(function(e){
+    var o=e.obj;
     var low=e.item.toLowerCase().replace(/ё/g,'е');
     var lex=0;
     if(qTokens.length){
       var toks=memTokens(e.item);
       var hit=0;
       qTokens.forEach(function(q){
-        if(toks.indexOf(q)>=0)hit+=1;
-        else if(q.length>=4&&low.indexOf(q)>=0)hit+=0.8;
+        if(toks.indexOf(q)>=0){hit+=1;e.reasons.push('слово: '+q)}
+        else if(q.length>=4&&low.indexOf(q)>=0){hit+=0.8;e.reasons.push('подстрока: '+q)}
       });
       lex+=hit*2;
       qWords.forEach(function(w){
-        if(w.length>=4&&low.indexOf(w)>=0)lex+=0.5;
-        else if(w.length>=5&&low.indexOf(w.slice(0,5))>=0)lex+=0.3;
+        if(w.length>=4&&low.indexOf(w)>=0){lex+=0.5;e.reasons.push('совпадение: '+w)}
+        else if(w.length>=5&&low.indexOf(w.slice(0,5))>=0){lex+=0.3}
       });
     }
     e.lex=lex;
-    var score=lex;
-    var o=e.obj||{};
-    if(o.pinned)score+=3;
+    var sem=tokenCosine(lu,e.item);
+    var score=lex+sem*1.5;
+    if(opts&&opts.embedding&&e.obj&&e.obj.embedding){
+      var vs=cosineVec(opts.embedding,e.obj.embedding);
+      if(vs>0){score+=vs*3;if(vs>=0.35)e.reasons.push('смысл (модель): '+vs.toFixed(2))}
+    }
+    if(sem>=0.25)e.reasons.push('смысл: '+sem.toFixed(2));
+    // важность
+    score+=(o.importance||2)*0.35; if(o.importance>=4)e.reasons.push('важность '+o.importance);
+    // актуальность
+    score+=(o.currentness||1)*0.6; if((o.currentness||1)<0.5)e.reasons.push('низкая актуальность');
+    // уверенность
+    score+=(o.confidence||0.5)*0.4; 
+    // статус
+    if(o.status==='confirmed')score+=0.6;
+    else if(o.status==='assumption')score-=0.3;
+    else if(o.status==='fiction')score-=1.2;
+    if(o.pinned){score+=3;e.reasons.push('закреплено')}
     if(o.kind==='fact')score+=0.3;
     else if(o.kind==='assumption')score-=0.2;
     if(o.important===true)score+=1;
     if(typeof o.weight==='number'&&isFinite(o.weight))score+=o.weight;
-    if(o.createdAt&&isFinite(o.createdAt)){
+    // время: свежие и недавние события
+    if(o.eventDate&&isFinite(o.eventDate)){
+      var edays=(now-o.eventDate)/86400000;
+      if(edays>=0&&edays<30)score+=1.2;
+      else if(edays>=0&&edays<365)score+=Math.max(0,0.8-edays/365);
+      e.reasons.push('дата события: '+new Date(o.eventDate).toLocaleDateString('ru-RU'));
+    }else if(o.createdAt&&isFinite(o.createdAt)){
       var days=(now-o.createdAt)/86400000;
       if(days>=0&&days<365)score+=Math.max(0,0.5-days/730);
     }
+    // устаревание штраф
+    if(memoryIsStale(o)){score-=2;e.reasons.push('устаревшее')}
+    if(o.contradiction){score-=1.5;e.reasons.push('противоречие')}
+    if(o.stale){score-=1;e.reasons.push('помечено устаревшим')}
+    // эмоциональный контекст: если настроение совпадает с эмоцией записи
+    if(mood&&o.emotion&&String(o.emotion).toLowerCase()===String(mood).toLowerCase())score+=0.8;
     e.score=score;
+  });
+  // Ассоциации: добавляем вес за связь с уже релевантными записями (без O(n²)).
+  var lexById={};
+  entries.forEach(function(e){if(e.obj&&e.obj.id)lexById[e.obj.id]=e.lex});
+  entries.forEach(function(e){
+    var o=e.obj;
+    var assoc=0;
+    if(Array.isArray(o.links)){
+      o.links.forEach(function(l){
+        var ol=lexById[l.id];
+        if(typeof ol==='number'&&ol>=1.5)assoc+=0.4*(l.w||1);
+      });
+    }
+    if(assoc>0){e.lex+=(assoc);e.score+=(assoc);e.reasons.push('ассоциация: '+assoc.toFixed(2))}
   });
   entries.sort(function(a,b){return b.score-a.score||b.ix-a.ix});
   var picked=[];
@@ -2971,19 +3293,34 @@ function relevantMemory(lu,opts){
       return bc-ac||b.ix-a.ix;
     });
     rest.slice(0,bg).forEach(function(e){picked.push(e)});
-    // Закреплённые старые записи не теряем, если осталось место.
     entries.forEach(function(e){if(e.obj&&e.obj.pinned&&picked.indexOf(e)<0&&picked.length<maxItems)picked.push(e)});
   }else{
     picked=entries.slice(0,maxItems);
   }
   var out=[],used=0;
+  var explain=[];
   picked.forEach(function(e){
     if(out.length>=3&&used+e.item.length>maxChars)return;
     out.push(e.item);used+=e.item.length+3;
+    explain.push({id:e.obj.id,text:e.item,score:+e.score.toFixed(2),reasons:e.reasons.slice(0,6)});
   });
+  try{S.lastMemorySelection={q:String(lu||''),at:Date.now(),items:explain};save()}catch(e){}
   return out;
 }
 // Ограничиваем только то, что отправляем модели; оригинальная история в S.chat не меняется.
+function localSummary(messages){
+  var users=[], assts=[];
+  (messages||[]).forEach(function(m){
+    if(!m||!m.content)return;
+    var t=String(m.content).slice(0,140);
+    if(m.role==='user')users.push(t);
+    else if(m.role==='assistant')assts.push(t);
+  });
+  var parts=[];
+  if(users.length)parts.push('Пользователь: '+users.slice(-3).join(' / '));
+  if(assts.length)parts.push('Гертруда: '+assts.slice(-3).join(' / '));
+  return parts.join(' || ').slice(0,700);
+}
 function trimHistory(hist,maxChars){
   var out=(hist||[]).slice();
   if(out.length<=2)return out;
@@ -3005,7 +3342,7 @@ function contextPrompt(lastUser){
     var timeStr=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:tz});
     parts.push('Сегодня: '+dateStr+'. Время: '+timeStr+' ('+tz+').');
   }catch(e){}
-  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не вставляй людей из памяти в ответ, если она их не упомянула в этой реплике; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+relevantMemory(lu).map(function(m){return '- '+m}).join('\n'));
+  if(S.memory.length)parts.push('Память о ней (используй только по делу, не перечисляй и не вставляй в каждый ответ; не вставляй людей из памяти в ответ, если она их не упомянула в этой реплике; не оценивай людей из памяти — «адекватный», «странный» и т.п. — и не строй про них выводы; если она поправила факт — верь её словам сейчас):\n'+relevantMemory(lu,{embedding:S.lastQueryEmbedding}).map(function(m){return '- '+m}).join('\n'));
   try{
     // Лор достаём только если она сама просит/спрашивает — иначе модель тащит его невпопад.
     var wantsLore=/расскаж|вспомни|помнишь|напомни|что знаеш|что помниш|лор|справк|из памят|\?/i.test(String(lu||''));
@@ -3262,11 +3599,15 @@ async function requestWithRetries(provider,key,buildBody,budget,streamOpts){
   if(streamOpts&&streamOpts.turn){
     res=await streamFetch(provider,buildBody(provider),key,streamOpts.turn,streamOpts.onDelta);
     countRequest();
+    recordResourceUsage(provider,'request',1);
+    if(isRateLimit(res))recordResourceUsage(provider,'429',1);
     if(res&&res.aborted)return res;
     if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
   }else{
     res=await apiFetch(buildBody(provider),key,provider,tmo);
     countRequest();
+    recordResourceUsage(provider,'request',1);
+    if(isRateLimit(res))recordResourceUsage(provider,'429',1);
     if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
   }
   // Не повторяем запрос, если вывод уже начался или пользователь остановил генерацию.
@@ -3793,8 +4134,20 @@ async function processOne(m,chatId,regen){
     var provider=snap.provider;
     var idx=maxIdx;
     // последние 10 сообщений (5 реплик туда-обратно): больше контекста для умного ответа
-    var hist=trimHistory(chatArr.slice(0,idx>=0?idx+1:chatArr.length).slice(-10),14000);
+    var fullHist=chatArr.slice(0,idx>=0?idx+1:chatArr.length);
+    // Локальная сводка старых сообщений: исходная история не удаляется, в контекст идёт сжатая сводка + последние реплики.
+    if(fullHist.length>6){
+      var older=fullHist.slice(0,fullHist.length-6);
+      var sm=localSummary(older);
+      if(sm){
+        if(!S.chatSummaries)S.chatSummaries={};
+        S.chatSummaries[chatId]={text:sm,t:Date.now(),n:older.length};
+        setTimeout(save,0);
+      }
+    }
+    var hist=trimHistory(fullHist.slice(-6),14000);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
+    await ensureQueryEmbedding(lastUser);
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var astroReq=/астролог|гороскоп|натальн|судьб|совместимост|зодиак|планет|асцендент|транзит|предсказани|прогноз|таро|нумеролог|числ|и-цзин|сон(?!я)|сны|снов|сновиден|новогодн/i.test(String(lastUser));
     var maxTok=(longReq||astroReq)?800:400;
@@ -3802,6 +4155,8 @@ async function processOne(m,chatId,regen){
     var buildBody=function(prov){
       var ctx=contextPrompt(lastUser);
       var msgs=[{role:'system',content:sysPrompt(snap)}].concat(ctx?[{role:'system',content:ctx}]:[]);
+      var sm=S.chatSummaries&&S.chatSummaries[chatId];
+      if(sm&&sm.text)msgs.push({role:'system',content:'Краткое содержание старых сообщений (сжато локально, оригинал сохранён): '+sm.text});
       if(noRepeatNote)msgs.push({role:'system',content:noRepeatNote});
       msgs=msgs.concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs,temperature:0.3,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
@@ -4389,6 +4744,34 @@ try{
     setTimeout(runInitiative,15000);
   }
 }catch(e){}
+if($('onboarding-run'))$('onboarding-run').addEventListener('click',function(){
+  var lines=[];
+  try{lines.push('1. Хранилище: '+(storageAvailable?'OK':'проверьте режим браузера'))}catch(e){lines.push('1. Хранилище: проверьте режим браузера')}
+  lines.push('2. Провайдер: '+(S.provider||'groq')+' ('+providerModel(S.provider)+')');
+  lines.push('3. Ключ основного провайдера: '+(providerReady(S.provider)?'подключён':'не подключён — вставь ключ в Настройках'));
+  lines.push('4. Резерв: '+(allowedReserves(S.provider).length?allowedReserves(S.provider).join(', '):'не настроен (необязательно)'));
+  lines.push('5. Память: '+(Array.isArray(S.memory)?S.memory.length:0)+' записей, корзина '+(Array.isArray(S.memoryTrash)?S.memoryTrash.length:0));
+  lines.push('6. Резервная копия: нажми «Скачать полную копию» (необязательно)');
+  lines.push('7. Установка на домашний экран: через меню Safari (необязательно)');
+  var box=$('onboarding-box');if(box)box.textContent=lines.join('\n');
+});
+// семантический поиск: переключатель
+(function(){
+  var t=$('sem-search-toggle');
+  if(!t)return;
+  t.checked=!!S.semanticSearch;
+  t.addEventListener('change',async function(){
+    S.semanticSearch=!!t.checked;
+    if(S.semanticSearch){
+      var m=await ensureSemanticModel();
+      if(!m){S.semanticSearch=false;t.checked=false}
+    }else{
+      var st=$('sem-search-status');if(st)st.textContent='Выключено. Лексический поиск работает всегда.';
+    }
+    save();
+  });
+})();
+try{if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}}catch(e){}
 })();
 </script>
 </body>

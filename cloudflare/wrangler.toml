@@ -1,0 +1,13 @@
+name = "gertruda-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gertruda"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Optional: KV for short-lived session cache (not required for correctness).
+# [[kv_namespaces]]
+# binding = "SESSIONS"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
