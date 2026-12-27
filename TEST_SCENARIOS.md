@@ -3,7 +3,7 @@
 ## Где тестовая версия
 - **Ссылка:** https://gertrudina-li1zzq-preview.freebuff.site/?test=1
 - Это отдельный preview-домен Freebuff Sites (другой origin), не основная версия.
-- Основная версия на `https://gertrudina-li1zzq.freebuff.site` не изменялась (там v104).
+- Основная версия на `https://gertrudina-li1zzq.freebuff.site` обновлена до v106 27.12.2026; preview остаётся отдельным изолированным доменом.
 - В тестовой версии нет твоих реальных данных, ключей, истории, дневника и памяти. Она не читает `gtr_v2`, `gtr_logged` и `gtr_groq_model`.
 - `?test=1` дополнительно переключает приложение на отдельные ключи `gtr_test_v2`, `gtr_test_logged`, `gtr_test_groq_model`, но главное — отдельный origin.
 
@@ -32,6 +32,6 @@
 node scripts/check-build.js
 node scripts/test-modes-mock.js        # 110 проверок
 node scripts/test-backup-memory.js     # 45 проверок (бэкап v3, v104, память 100–10000)
-node scripts/test-browser.js           # Chromium + WebKit, 41 проверка в каждом
+node scripts/test-browser.js           # Chromium + WebKit, 44 проверки в каждом
 ```
 Для `test-browser.js` нужен установленный Playwright с Chromium и WebKit; в рабочем окружении без системных библиотек запускался с локально распакованными зависимостями (см. отчёт).
