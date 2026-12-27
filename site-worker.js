@@ -611,10 +611,48 @@ async function handleTts(request) {
   return json(502, { error: 'Не вышло озвучить: ' + m, detail: m });
 }
 
+async function handleImage(request) {
+  if (request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
+  let data = {};
+  try { data = await request.json(); } catch (_) { data = {}; }
+  const key = cleanKey(request.headers.get('x-api-key'));
+  const acc = cfAccount(data.accountId);
+  const prompt = String(data.prompt || '').trim();
+  if (!key) return json(400, { error: 'Нет ключа Cloudflare. Вставь его в Настройках.' });
+  if (!acc) return json(400, { error: 'Не указан Cloudflare Account ID. Заполни его в Настройках.' });
+  if (!prompt) return json(400, { error: 'Нет промпта для картинки.' });
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/run/@cf/black-forest-labs/flux-1-schnell';
+  let r;
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, steps: 4 }),
+    });
+  } catch (e) {
+    return json(502, { error: 'Сервер не смог связаться с Cloudflare.', detail: String(e && e.message || e) });
+  }
+  const out = await r.text();
+  if (!r.ok) {
+    const detail = upstreamError(r.status, out);
+    let msg = 'Cloudflare ответил ошибкой (HTTP ' + r.status + ').';
+    if (r.status === 401 || r.status === 403) msg = 'Cloudflare отклонил ключ API или аккаунт. Проверь ключ и Account ID в Настройках.';
+    else if (r.status === 429) msg = 'Cloudflare: лимит бесплатного тарифа. Подожди до следующего дня.';
+    else if (detail) msg = 'Ошибка Cloudflare: ' + detail;
+    return json(502, { error: msg, api_status: r.status, detail });
+  }
+  let parsed = null;
+  try { parsed = JSON.parse(out); } catch (_) {}
+  const b64 = parsed && parsed.result && parsed.result.image;
+  if (!b64) return json(502, { error: 'Cloudflare не вернул картинку.', detail: out.slice(0, 300) });
+  return json(200, { image: b64 });
+}
+
 async function handleApi(request, url) {
   if (request.method === 'OPTIONS') return new Response('', { status: 204, headers: CORS });
   const path = url.pathname;
   if (path === '/api/tts') return handleTts(request);
+  if (path === '/api/image') return handleImage(request);
   const key = cleanKey(request.headers.get('x-api-key'));
   let data = {};
   try { data = await request.json(); } catch (_) { data = {}; }
