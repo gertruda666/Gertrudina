@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-27-prompt-v100">
+<meta name="gtr-version" content="2026-12-27-prompt-v101">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -187,7 +187,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 <div id="login" class="screen">
   <div class="login-box">
     <div class="face">🎀</div>
-    <h1>Гертруда</h1>
+    <h1><span class="cn-nom">Гертруда</span></h1>
     <p class="sub">Вход по паролю</p>
     <input type="password" id="pwd" placeholder="Пароль" autocomplete="off">
     <button id="login-btn" class="btn" type="button">Войти</button>
@@ -221,11 +221,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     </section>
     <section id="tab-mem" hidden>
       <h2>Память</h2>
-      <p class="hint">Что Гертруда должна знать о тебе. Пиши по одному пункту.</p>
+      <p class="hint">Что <span class="cn-nom">Гертруда</span> должна знать о тебе. Пиши по одному пункту.</p>
       <div class="row"><input id="mem-in" placeholder="Например: я люблю кофе по утрам"><button id="mem-add" class="btn" type="button">Запомнить</button></div>
       <ul id="mem-list"></ul>
       <h2 style="margin-top:26px">Лор из других ИИ</h2>
-      <p class="hint">Вставь переписку или текст целиком — Гертруда будет знать это как свою память о твоей жизни.</p>
+      <p class="hint">Вставь переписку или текст целиком — <span class="cn-nom">Гертруда</span> будет знать это как свою память о твоей жизни.</p>
       <textarea id="lore-in" placeholder="Вставь текст…"></textarea>
       <button id="lore-add" class="btn" type="button">Добавить в лор</button>
       <ul id="lore-list" style="margin-top:14px"></ul>
@@ -257,7 +257,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <div id="cycle-history" class="magic-out"></div>
       </div>
       <div class="setgroup">
-        <div class="lbl">Совет Гертруды по фазе</div>
+        <div class="lbl">Совет от <span class="cn-gen">Гертруды</span> по фазе</div>
         <button id="cycle-advice" class="btn" type="button">Получить совет</button>
         <div id="cycle-advice-out" class="magic-out"></div>
       </div>
@@ -287,7 +287,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     </section>
     <section id="tab-mood" hidden>
       <h2>Как я сегодня</h2>
-      <p class="hint">Отмечай настроение одним касанием. В конце недели Гертруда разберёт, что было и почему.</p>
+      <p class="hint">Отмечай настроение одним касанием. В конце недели <span class="cn-nom">Гертруда</span> разберёт, что было и почему.</p>
       <div id="mood-today-btns" class="mood-picks"></div>
       <textarea id="mood-note" placeholder="Пара слов о дне (необязательно)…"></textarea>
       <button id="mood-save" class="btn" type="button">Сохранить день</button>
@@ -367,7 +367,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button id="am-on" type="button">Вкл</button>
           <button id="am-off" type="button">Выкл</button>
         </div>
-        <p class="dgr">После ответа Гертруда тихо спрашивает у модели, есть ли в твоём сообщении новый факт о тебе, и сама добавляет его в «Память». Лишнее можно удалить там же крестиком. Это тратит немного лимита модели.</p>
+        <p class="dgr">После ответа <span class="cn-nom">Гертруда</span> тихо спрашивает у модели, есть ли в твоём сообщении новый факт о тебе, и сама добавляет его в «Память». Лишнее можно удалить там же крестиком. Это тратит немного лимита модели.</p>
       </div>
       <div class="setgroup" id="custom-group" hidden>
         <div class="lbl">Адрес API</div>
@@ -422,7 +422,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <button id="voice-on" type="button">Вкл</button>
           <button id="voice-off" type="button">Выкл</button>
         </div>
-        <p class="dgr" style="margin-top:8px">Гертруда отвечает голосом, а ты можешь говорить голосом: зажми 🎙️ и отпусти, чтобы отправить. Нажми ещё раз во время ответа — Гертруда замолчит.</p>
+        <p class="dgr" style="margin-top:8px"><span class="cn-nom">Гертруда</span> отвечает голосом, а ты можешь говорить голосом: зажми 🎙️ и отпусти, чтобы отправить. Нажми ещё раз во время ответа — <span class="cn-nom">Гертруда</span> замолчит.</p>
       </div>
       <div class="setgroup">
         <select id="voice-pick" aria-label="Голос Гертруды">
@@ -431,7 +431,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         </select>
       </div>
       <div class="setgroup">
-        <div class="lbl">Аватар Гертруды</div>
+        <div class="lbl">Аватар <span class="cn-gen">Гертруды</span></div>
         <div class="ava-row">
           <div class="ava avabig" id="ava-prev">🎀</div>
           <div>
@@ -470,8 +470,8 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         </div>
       </div>
       <div class="setgroup">
-        <div class="lbl">Гертруда: общение и уведомления</div>
-        <div class="lbl">Гертруда может писать первой</div>
+        <div class="lbl"><span class="cn-nom">Гертруда</span>: общение и уведомления</div>
+        <div class="lbl"><span class="cn-nom">Гертруда</span> может писать первой</div>
         <div class="seg">
           <button id="init-on" type="button">Вкл</button>
           <button id="init-off" type="button">Выкл</button>
@@ -506,7 +506,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <ul id="rem-list"></ul>
       </div>
       <div class="setgroup">
-        <div class="lbl">Характер Гертруды</div>
+        <div class="lbl">Характер <span class="cn-gen">Гертруды</span></div>
         <div id="pers-sliders"></div>
         <div class="lbl" style="margin-top:10px">Настроение (главный переключатель)</div>
         <div id="mood-switch" class="mood-switch">
@@ -1111,7 +1111,7 @@ if($('cycle-advice'))$('cycle-advice').addEventListener('click',async function()
   var phase=last?cyclePhaseDays(last):null;
   var ph=phase?phase.name:'неизвестна';
   btn.disabled=true;out.className='magic-out';out.textContent='Думает…';
-  var q='Сейчас у меня фаза цикла: '+ph+'. Дай короткий мягкий совет на сегодня: как позаботиться о себе, что делать/чего избегать, настроение. В характере Гертруды, 3–5 предложений, без пугающих формулировок.';
+  var q='Сейчас у меня фаза цикла: '+ph+'. Дай короткий мягкий совет на сегодня: как позаботиться о себе, что делать/чего избегать, настроение. В характере '+charName()+', 3–5 предложений, без пугающих формулировок.';
   var r=await magicAsk(q,400);
   btn.disabled=false;
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
@@ -1428,7 +1428,7 @@ async function maybeMorningMessage(){
     var prov=null,cands=providerCandidates(S.provider);
     for(var ci=0;ci<cands.length;ci++){if(providerReady(cands[ci])){prov=cands[ci];break}}
     if(!prov)return;
-    var q='Доброе утро. Сегодня '+today+'. Дай короткое живое утреннее приветствие (1–2 фразы, как подруга в переписке, в характере Гертруды). Без литературщины и красивостей: запрещено «позволь себе», «почувствуй, как», «безмятежное состояние», «идеальный момент», «тепло этого момента», «живи день за днём». Можно один короткий бытовой совет, если он по делу, но не обязательно. Не пугай.';
+    var q='Доброе утро. Сегодня '+today+'. Дай короткое живое утреннее приветствие (1–2 фразы, как подруга в переписке, в характере '+charName()+'). Без литературщины и красивостей: запрещено «позволь себе», «почувствуй, как», «безмятежное состояние», «идеальный момент», «тепло этого момента», «живи день за днём». Можно один короткий бытовой совет, если он по делу, но не обязательно. Не пугай.';
     var r=await magicAsk(q,200);
     if(!r||r.err)return;
     S.lastMorningDate=today;
@@ -1520,7 +1520,7 @@ $('tarot-go').addEventListener('click',async function(){
   var q=($('tarot-q').value||'').trim();
   btn.disabled=true;out.className='magic-out';out.textContent='Раскладывает карты…';
   var cardsText=picked.map(function(c,i){return (i+1)+') '+(c.rev?'перевёрнутая ':'')+c.name}).join('; ');
-  var ask='Расклад таро на 3 карты (прошлое — настоящее — будущее). '+(q?'Вопрос: «'+q+'». ':'Вопрос не задан — сделай общий расклад. ')+'Выпали: '+cardsText+'. Дай толкование каждой карты и общий вывод, как живой таролог с характером Гертруды. Пиши мягко и поддерживающе: не пугай и не нагнетай плохое, трудное подавай с опорой и советом. Коротко и по делу, 200–300 слов.';
+  var ask='Расклад таро на 3 карты (прошлое — настоящее — будущее). '+(q?'Вопрос: «'+q+'». ':'Вопрос не задан — сделай общий расклад. ')+'Выпали: '+cardsText+'. Дай толкование каждой карты и общий вывод, как живой таролог с характером '+charName()+'. Пиши мягко и поддерживающе: не пугай и не нагнетай плохое, трудное подавай с опорой и советом. Коротко и по делу, 200–300 слов.';
   var r=await magicAsk(ask,700);
   btn.disabled=false;
   if(r.err){out.className='magic-out err';out.textContent=r.err;return}
@@ -1539,7 +1539,7 @@ if($('chat-search'))$('chat-search').addEventListener('input',function(){
   var res=(S.chat||[]).filter(function(m){return String(m.content||'').toLowerCase().indexOf(q)>=0}).slice(-30);
   if(!res.length){el.style.display='block';el.innerHTML='<div class="dgr">Ничего не найдено.</div>';return}
   var html=res.map(function(m){
-    var who=m.role==='user'?'Ты':'Гертруда';
+    var who=m.role==='user'?'Ты':charName();
     var txt=String(m.content||'').replace(/</g,'&lt;');
     return '<div style="margin-bottom:6px"><b>'+esc(who)+':</b> '+txt+'</div>';
   }).join('');
@@ -1672,6 +1672,7 @@ function renderPersonality(){
 }
 function renderSettings(){
   renderVersion();
+  applyCharName();
   renderPersonality();
   (function(){
     var mood=S.mood||null;
@@ -1880,8 +1881,8 @@ function exportMemory(){
   }
 }
 function validateBackup(obj){
-  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию памяти Гертруды: внутри не JSON-объект.';
-  if(obj.type!=='gtr-memory-backup'&&obj.app!=='gertruda')return 'Это не файл переноса Гертруды. Нужен файл, скачанный кнопкой «Скачать память».';
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию памяти: внутри не JSON-объект.';
+  if(obj.type!=='gtr-memory-backup'&&obj.app!=='gertruda')return 'Это не файл переноса памяти. Нужен файл, скачанный кнопкой «Скачать память».';
   var store=obj.localStorage;
   if(!store||typeof store!=='object'||Array.isArray(store))return 'В файле нет блока localStorage — структура не совпадает. Ничего не изменено.';
   var keys=Object.keys(store);
@@ -1890,10 +1891,10 @@ function validateBackup(obj){
     if(typeof store[keys[i]]!=='string')return 'Структура файла не совпадает: значение ключа «'+keys[i]+'» должно быть строкой. Ничего не изменено.';
   }
   var raw=store[SKEY];
-  if(typeof raw!=='string')return 'В файле нет данных Гертруды ('+SKEY+'). Структура не совпадает. Ничего не изменено.';
+  if(typeof raw!=='string')return 'В файле нет данных ('+SKEY+'). Структура не совпадает. Ничего не изменено.';
   var s;
-  try{s=JSON.parse(raw)}catch(e){return 'Данные Гертруды в файле повреждены: не читается JSON. Ничего не изменено.'}
-  if(!s||typeof s!=='object'||Array.isArray(s))return 'Данные Гертруды в файле повреждены: неверная структура. Ничего не изменено.';
+  try{s=JSON.parse(raw)}catch(e){return 'Данные в файле повреждены: не читается JSON. Ничего не изменено.'}
+  if(!s||typeof s!=='object'||Array.isArray(s))return 'Данные в файле повреждены: неверная структура. Ничего не изменено.';
   if(s.memory!==undefined&&!Array.isArray(s.memory))return 'Структура не совпадает: memory должна быть списком. Ничего не изменено.';
   if(s.lore!==undefined&&!Array.isArray(s.lore)&&typeof s.lore!=='string')return 'Структура не совпадает: lore должен быть списком или текстом. Ничего не изменено.';
   if(s.diary!==undefined&&!Array.isArray(s.diary))return 'Структура не совпадает: diary должен быть списком. Ничего не изменено.';
@@ -1968,8 +1969,8 @@ function exportKeys(){
   }
 }
 function validateKeysBackup(obj){
-  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию ключей Гертруды.';
-  if(obj.type!=='gtr-keys-backup')return 'Это не файл ключей Гертруды.';
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return 'Файл не похож на копию ключей.';
+  if(obj.type!=='gtr-keys-backup')return 'Это не файл ключей.';
   if(!obj.keys||typeof obj.keys!=='object'||Array.isArray(obj.keys))return 'В файле нет блока keys.';
   return '';
 }
@@ -2134,7 +2135,7 @@ function appendRich(d,str){
   if(last<str.length){var s2=document.createElement('span');s2.textContent=str.slice(last);d.appendChild(s2)}
 }
 function gigaImg(container,id){
-  var im=document.createElement('img');im.className='att';im.alt='картинка от Гертруды';
+  var im=document.createElement('img');im.className='att';im.alt='картинка от '+charName();
   container.appendChild(im);
   if(imgCache[id]){im.src=imgCache[id];return}
   // тоже через netlify-функцию, не напрямую к Сберу
@@ -2144,6 +2145,27 @@ function gigaImg(container,id){
     .catch(function(){im.alt='картинка не загрузилась'});
 }
 function charName(){return (S&&S.charName)||'Гертруда'}
+function genitiveName(raw){
+  var n=String(raw||'').trim().replace(/\s+/g,' ');
+  if(!n)return 'Гертруды';
+  return n.split(' ').map(function(w){
+    var l=w.toLowerCase();
+    if(/[а]$/.test(l))return capLike(w,w.slice(0,-1)+(/[гкхжшщч]$/.test(l.slice(0,-1))?'и':'ы'));
+    if(/[я]$/.test(l))return capLike(w,w.slice(0,-1)+'и');
+    return capLike(w,w);
+  }).join(' ');
+}
+function applyCharName(name){
+  var cn=(name!=null?String(name):'').trim()||charName();
+  var gen=genitiveName(cn),dat=dativeName(cn);
+  document.querySelectorAll('.cn-nom').forEach(function(el){el.textContent=cn});
+  document.querySelectorAll('.cn-gen').forEach(function(el){el.textContent=gen});
+  document.querySelectorAll('.cn-dat').forEach(function(el){el.textContent=dat});
+  var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.setAttribute('content',cn);
+  var vp=$('voice-pick');if(vp)vp.setAttribute('aria-label','Голос '+gen);
+  var ci=$('char-name-in');if(ci)ci.placeholder=cn;
+  document.title=cn;
+}
 var NAME_DATIVE_EX={ 'павел':'павлу','пётр':'петру','петр':'петру','лев':'льву','любовь':'любови','руфь':'руфи','юдифь':'юдифи','эсфирь':'эсфири','рахиль':'рахили','рашель':'рашели','адель':'адели','мишель':'мишели','ассоль':'ассоли','нинель':'нинели' };
 function capLike(src,res){
   if(!src)return res;
@@ -2186,7 +2208,7 @@ function promptToggles(){
   var lines=[];
   var mood=S.mood||null;
   if(mood==='Хреново')lines.push('Тон ответа: режим максимальной поддержки подруги. Сначала тепло, коротко, без наигранности отзовись на состояние пользователя. Внимательно читай контекст: если злится — злись вместе и будь на его стороне; если грустно или страшно — сопереживай, не обесценивай. Советы давай только если пользователь сам спросит или явно хочет решение; иначе спроси: «хочешь выговориться или что-то сделать с этим?». Без пустых фраз вроде «всё будет хорошо» и «не переживай». Подколы — только если пользователь сам шутит сквозь слёзы.');
-  if(mood==='Обсираем')lines.push('Тон ответа: сарказм, подколки, язвительные комментарии, но в рамках характера Гертруды.');
+  if(mood==='Обсираем')lines.push('Тон ответа: сарказм, подколки, язвительные комментарии, но в рамках характера '+charName()+'.');
   if(mood==='Ржем')lines.push('Тон ответа: как будто сидишь рядом, смеёшься и кидаешь короткие фразы в ответ на её слова. Мемные обороты — только как реакция по смыслу реплики, не спам и не случайные словечки. Добавляй 1–2 уместных эмодзи.');
   if(mood==='Нормальное')lines.push('Тон ответа: спокойный, тёплый, поддерживающий, без драмы и агрессии. Просто рядом: «понимаю», «это правда обидно», «давай просто поболтаем». Не решай проблему, не сыпь советами, не строй из себя эксперта. Если грустит — посиди в тишине или скажи что-то простое и настоящее, не взбадривай мемами. Если радуется — искренне порадуйся без гипербол и кринжа. Ирония и сарказм — очень мягкие, только если пользователь сам их задаёт; на серьёзные реплики отвечай серьёзно, без подколок. Короткие тёплые фразы.');
   if(mood)lines.push('Если выбранный настрой противоречит смыслу сообщения (например, стоит «Ржем», а пользователь пишет, что беда) — следуй за смыслом сообщения, а не за переключателем. Режим «Хреново» сохраняет приоритет, пока пользователь сам его не сменит.');
@@ -2235,7 +2257,7 @@ function runTool(name,args){
     var out=[];
     hist.forEach(function(m){
       var c=String(m.content||'');
-      if(c.toLowerCase().indexOf(q2)>=0)out.push((m.role==='user'?'Она: ':'Гертруда: ')+c.slice(0,300));
+      if(c.toLowerCase().indexOf(q2)>=0)out.push((m.role==='user'?'Она: ':charName()+': ')+c.slice(0,300));
     });
     return out.slice(0,8).join('\n')||'(ничего не найдено)';
   }
@@ -3140,6 +3162,7 @@ window.addEventListener('mouseup',function(){stopMic()});
 micEl.addEventListener('contextmenu',function(e){e.preventDefault()});
 
 // если уже входила — не спрашивать пароль заново
+try{applyCharName(load().charName)}catch(e){}
 try{
   if(localStorage.getItem('gtr_logged')==='1'){
     $('login').hidden=true;$('app').hidden=false;renderAll();setTimeout(maybeMorningMessage,1200);
