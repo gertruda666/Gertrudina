@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-27-prompt-v105">
+<meta name="gtr-version" content="2026-12-27-prompt-v106">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -96,6 +96,13 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 .imgprev button{background:none;color:var(--dim);padding:4px 8px}
 .bub img.att{max-width:100%;border-radius:10px;margin:4px 0;display:block}
 #send{background:var(--accent);color:var(--accent-ink);font-weight:700;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:18px;padding:0}
+#stop-gen{background:var(--err);color:#fff;font-weight:700;width:40px;height:40px;border-radius:12px;flex-shrink:0;font-size:14px;padding:0}
+.msg-actions{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px 46px;align-items:center}
+.msg-actions button{background:var(--card2);color:var(--dim);border:1px solid var(--line2);border-radius:8px;padding:2px 8px;font-size:12px;line-height:1.6;cursor:pointer}
+.msg-actions .varcount{font-size:11px;color:var(--dim)}
+.mem-tag{font-size:10px;color:var(--dim);border:1px solid var(--line2);border-radius:6px;padding:1px 5px;margin-right:6px;white-space:nowrap}
+.mem-pin{background:none;border:none;color:var(--dim);font-size:13px;padding:2px 4px;cursor:pointer}
+.reserve-btn.act{margin:0}
 #msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px;overflow-anchor:none}
 .bub{position:relative;max-width:82%;padding:10px 15px;border-radius:24px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:15px;line-height:1.5;max-height:none;overflow:visible}
 .bub.me{background:#D9ECFF;color:#22303F;border-radius:24px;border-bottom-right-radius:6px;margin-left:auto}
@@ -217,6 +224,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
           <label id="clip" title="Прикрепить фото" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--card2);color:var(--accent-ink);font-size:18px">📎<input type="file" id="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label>
           <textarea id="inp" rows="1" placeholder="Напиши Гертруде…"></textarea>
           <button id="mic" type="button" title="Держи, чтобы говорить" hidden>🎙️</button>
+          <button id="stop-gen" type="button" title="Остановить генерацию" hidden>■</button>
           <button id="send" type="button" title="Отправить">↑</button>
         </div>
       </div>
@@ -224,8 +232,10 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <section id="tab-mem" hidden>
       <h2>Память</h2>
       <p class="hint">Что <span class="cn-nom">Гертруда</span> должна знать о тебе. Пиши по одному пункту.</p>
-      <div class="row"><input id="mem-in" placeholder="Например: я люблю кофе по утрам"><button id="mem-add" class="btn" type="button">Запомнить</button></div>
+      <div class="row"><input id="mem-in" placeholder="Например: я люблю кофе по утрам"><select id="mem-kind" aria-label="Тип записи"><option value="fact">Факт (подтверждено)</option><option value="user">Из чата (слова хозяйки)</option><option value="assumption">Предположение (не факт)</option></select><button id="mem-add" class="btn" type="button">Запомнить</button></div>
+      <p class="dgr" id="mem-note"></p>
       <ul id="mem-list"></ul>
+      <div id="mem-trash-box"></div>
       <h2 style="margin-top:26px">Лор из других ИИ</h2>
       <p class="hint">Вставь переписку или текст целиком — <span class="cn-nom">Гертруда</span> будет знать это как свою память о твоей жизни.</p>
       <textarea id="lore-in" placeholder="Вставь текст…"></textarea>
@@ -356,12 +366,27 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         </div>
       </div>
         <div class="setgroup">
-        <div class="lbl">Автовыбор модели (по возможностям)</div>
+        <div class="lbl">Автовыбор модели под задачу</div>
+        <div class="seg">
+          <button id="as-on" type="button">Вкл</button>
+          <button id="as-off" type="button">Выкл</button>
+        </div>
+        <p class="dgr">Изначально выключен. Когда включён, для картинок, кода и длинных текстов выбирается подходящая модель из основного провайдера и разрешённых резервов. Обычный диалог идёт к основному провайдеру — Groq с моделью openai/gpt-oss-120b.</p>
+        <div class="lbl" style="margin-top:10px">Автоматический переход на резерв при лимите или сбое</div>
         <div class="seg">
           <button id="af-on" type="button">Вкл</button>
           <button id="af-off" type="button">Выкл</button>
         </div>
-        <p class="dgr">Изначально выключен. Когда включён, для картинок, кода и длинных текстов выбирается подходящая модель из тех, у кого есть ключ, а при лимите или сбое разрешена одна попытка резерва. Каждое переключение видно в подписи под ответом. Выбранный вручную провайдер не меняется.</p>
+        <p class="dgr">Изначально выключен. Работает только с провайдерами, которых ты разрешила ниже. Если основной снова отвечает, следующее сообщение автоматически пойдёт в него, без проверочных запросов. Каждое переключение видно в подписи под ответом.</p>
+        <div class="lbl" style="margin-top:8px">Разрешённые резервные провайдеры</div>
+        <div class="seg" id="reserve-switch">
+          <button type="button" class="reserve-btn" data-res="groq">Groq</button>
+          <button type="button" class="reserve-btn" data-res="cf">Cloudflare</button>
+          <button type="button" class="reserve-btn" data-res="zai">Z.ai</button>
+          <button type="button" class="reserve-btn" data-res="giga">ГигаЧат</button>
+          <button type="button" class="reserve-btn" data-res="custom">Другой API</button>
+        </div>
+        <p class="dgr" id="reserve-note"></p>
         <p class="dgr" id="req-est"></p>
       </div>
       <div class="setgroup">
@@ -377,7 +402,13 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <input id="custom-url" placeholder="Например: https://api.deepseek.com или https://openrouter.ai/api/v1">
         <div class="lbl" style="margin-top:10px">Название модели</div>
         <input id="custom-model" placeholder="Например: deepseek-chat или openai/gpt-4o-mini">
-        <p class="dgr" style="margin-top:8px">Любой OpenAI-совместимый API: запрос пойдёт на (адрес)/chat/completions с ключом из поля выше.</p>
+        <select id="custom-preset" aria-label="Готовые адреса API" style="margin-top:8px">
+          <option value="">— готовые адреса (необязательно) —</option>
+          <option value="openrouter">OpenRouter Free: https://openrouter.ai/api/v1 (модель с суффиксом :free)</option>
+          <option value="cerebras">Cerebras: https://api.cerebras.ai/v1 (нужен платный/пробный доступ)</option>
+          <option value="mistral">Mistral: https://api.mistral.ai/v1 (проверь бесплатный тариф)</option>
+        </select>
+        <p class="dgr" style="margin-top:8px">Любой OpenAI-совместимый API: запрос пойдёт на (адрес)/chat/completions с ключом из поля выше. OpenRouter Free, Z.AI и Cloudflare можно подключить так, без новых серверных функций.</p>
         <button id="custom-save" class="btn" type="button">Сохранить адрес и модель</button>
       </div>
       <div class="setgroup" id="cf-group" hidden>
@@ -398,13 +429,19 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
       </div>
       <div class="setgroup" id="groq-model-group" hidden>
         <div class="lbl">Модель Groq (для сильной модели нужен ключ с доступом; по умолчанию openai/gpt-oss-120b)</div>
-        <input id="groq-model" placeholder="openai/gpt-oss-120b">
+        <input id="groq-model" list="groq-models" placeholder="openai/gpt-oss-120b">
+        <datalist id="groq-models">
+          <option value="openai/gpt-oss-120b"></option>
+          <option value="openai/gpt-oss-20b"></option>
+          <option value="qwen/qwen3.8-27b"></option>
+        </datalist>
         <button id="groq-model-save" class="btn" type="button">Сохранить модель</button>
         <p class="dgr" style="margin-top:8px">Флаг сессии: добавь ?model=MODEL_ID к адресу страницы, чтобы переопределить модель только для себя.</p>
       </div>
       <div class="setgroup">
         <div class="lbl">Ключ API (api-ключ Groq, ГигаЧата, Z.ai, Cloudflare или другого API — под выбранный провайдер)</div>
         <input id="key-in" type="password" placeholder="Вставь ключ…">
+        <label class="dgr" style="display:block;margin:6px 0"><input type="checkbox" id="key-session"> Использовать только до закрытия вкладки (не сохранять ключ в браузере)</label>
         <button id="key-save" class="btn" type="button">Сохранить ключ</button>
         <p class="dgr" id="key-state"></p>
       </div>
@@ -571,7 +608,11 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
 (function(){
 'use strict';
 var PASS='podruga-gertruda-2026';
-var SKEY='gtr_v2';
+// Изолированный тестовый режим: ?test=1. Отдельное хранилище, реальные данные и ключи не читаются.
+var TEST_MODE=false;
+try{TEST_MODE=/(\?|&)test=1(&|$)/.test(location.search||'')}catch(e){}
+var SKEY=TEST_MODE?'gtr_test_v2':'gtr_v2';
+var LOGGED_KEY=TEST_MODE?'gtr_test_logged':'gtr_logged';
 var AVA='🎀';
 
 function $(id){return document.getElementById(id)}
@@ -581,7 +622,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoMemory:true,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoSelect:false,autoMemory:true,reserveAllowed:{groq:false,cf:false,zai:false,giga:false,custom:false},memoryTrash:[],stateLog:[],lastState:null,reserveCooldown:null,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -625,10 +666,16 @@ function load(){
     if(!s.theme)s.theme='auto';
     if(!s.bg)s.bg='pink';
     if(s.mood!=='Хреново'&&s.mood!=='Обсираем'&&s.mood!=='Ржем'&&s.mood!=='Нормальное')s.mood=null;
-    s.memory=arr(s.memory).filter(function(x){return typeof x==='string'});
-    var _memBefore=s.memory.length;
-    s.memory=s.memory.filter(function(x){return !isJunkMemory(x)});
-    if(s.memory.length!==_memBefore)try{localStorage.setItem(SKEY,JSON.stringify(s))}catch(e){}
+    // Память не удаляем и не переписываем при загрузке: старые строки остаются как есть,
+    // новые записи могут быть объектами {id,text,kind,pinned,...}.
+    s.memory=arr(s.memory).filter(function(x){return typeof x==='string'||(x&&typeof x==='object'&&typeof x.text==='string'&&x.text.trim())});
+    if(!Array.isArray(s.memoryTrash))s.memoryTrash=[];
+    if(!Array.isArray(s.stateLog))s.stateLog=[];
+    if(!s.lastState||typeof s.lastState!=='object'||Array.isArray(s.lastState))s.lastState=null;
+    if(!s.reserveCooldown||typeof s.reserveCooldown!=='object')s.reserveCooldown=null;
+    if(typeof s.autoSelect!=='boolean')s.autoSelect=false;
+    if(!s.reserveAllowed||typeof s.reserveAllowed!=='object'||Array.isArray(s.reserveAllowed))s.reserveAllowed={};
+    ['groq','cf','zai','giga','custom'].forEach(function(p){if(typeof s.reserveAllowed[p]!=='boolean')s.reserveAllowed[p]=false});
     // лор мог сохраниться строкой — приводим к массиву, данные не теряем
     s.lore=arr(s.lore).filter(function(x){return typeof x==='string'});
     s.diary=arr(s.diary).filter(function(x){return x&&typeof x==='object'});
@@ -735,11 +782,14 @@ ensureChats(S);
 try{
   var _qp=new URLSearchParams(location.search||'');
   var _gm=_qp.get('model')||_qp.get('groq_model');
-  if(_gm){S.groqModel=String(_gm).trim();try{localStorage.setItem('gtr_groq_model',S.groqModel)}catch(e){}save();}
-  else{try{var _ls=localStorage.getItem('gtr_groq_model');if(_ls)S.groqModel=String(_ls).trim();}catch(e){}}
+  var _mk=TEST_MODE?'gtr_test_groq_model':'gtr_groq_model';
+  if(_gm){S.groqModel=String(_gm).trim();try{localStorage.setItem(_mk,S.groqModel)}catch(e){}save();}
+  else{try{var _ls=localStorage.getItem(_mk);if(_ls)S.groqModel=String(_ls).trim();}catch(e){}}
 }catch(e){}
 if(!storageOK)showPrivateWarn();
-function keyFor(p){return (S.keys&&S.keys[p])||''}
+// Временные ключи: живут только в этой вкладке и не попадают в localStorage и экспорт.
+var sessionKeys={};
+function keyFor(p){return sessionKeys[p]||((S.keys&&S.keys[p])||'')}
 function providerReady(p){
   var k=p==='groq'?groqKey():keyFor(p);
   if(!k)return false;
@@ -749,11 +799,11 @@ function providerReady(p){
 }
 // Минимальный общий интерфейс провайдеров: имя, модель, подтверждённые возможности.
 var PROVIDERS={
- groq:{id:'groq',name:'Groq',tools:true,vision:true},
- cf:{id:'cf',name:'Cloudflare',tools:true,vision:false},
- giga:{id:'giga',name:'ГигаЧат',tools:false,vision:false},
- zai:{id:'zai',name:'Z.ai',tools:true,vision:false},
- custom:{id:'custom',name:'Другой API',tools:true,vision:false}
+ groq:{id:'groq',name:'Groq',tools:true,vision:true,limits:'Free: около 10 запросов/мин, 100/день, 8K токенов/мин, 200K/день на модель (док. Groq, 27.12.2026; РФ не входит в список доступных регионов)'},
+ cf:{id:'cf',name:'Cloudflare',tools:true,vision:false,limits:'Workers Free: 10 000 Neurons/день (док. Cloudflare, 27.12.2026)'},
+ giga:{id:'giga',name:'ГигаЧат',tools:false,vision:false,limits:'Freemium для физлиц: 365 млн токенов на 12 мес, 1 поток (док. Сбер, 02.12.2026)'},
+ zai:{id:'zai',name:'Z.ai',tools:true,vision:false,limits:'бесплатные Flash-модели; числовые RPM/RPD не опубликованы (27.12.2026)'},
+ custom:{id:'custom',name:'Другой API',tools:true,vision:false,limits:'зависит от подключённого сервиса; приложение лимиты не знает'}
 };
 function providerModel(p){
   if(p==='groq')return groqModel();
@@ -782,34 +832,62 @@ function providerTask(lastUser,hasImg){
   if(/код|скрипт|программ|функци|ошибк|баг|анализ|документ|стать|длинн|подробн|разверн|распиши|инструкц|алгоритм/i.test(String(lastUser||'')))return 'long';
   return 'chat';
 }
-// Ручной режим: только выбранный провайдер. Автовыбор (выключен по умолчанию): подходящие по возможностям.
+// Резервные провайдеры — только из списка, разрешённого владельцем.
+function allowedReserves(primary){
+  var out=[];
+  ['groq','cf','zai','giga','custom'].forEach(function(p){
+    if(p===primary)return;
+    if(!S.reserveAllowed||S.reserveAllowed[p]!==true)return;
+    if(!PROVIDERS[p]||!providerReady(p))return;
+    out.push(p);
+  });
+  return out;
+}
+function cooldownActiveFor(primary){
+  var cd=S.reserveCooldown;
+  return !!(cd&&cd.until&&cd.until>Date.now()&&cd.provider===primary&&cd.reserve&&PROVIDERS[cd.reserve]&&providerReady(cd.reserve));
+}
+// Ручной режим — только основной провайдер. Автовыбор под задачу и автопереход на резерв — два отдельных переключателя.
 function providerCandidates(primary){
   var list=[primary];
   if(S.autoFallback===true){
-    var order=['groq','cf','zai','giga','custom'];
-    for(var i=0;i<order.length;i++){
-      if(order[i]!==primary&&providerReady(order[i]))list.push(order[i]);
-    }
+    allowedReserves(primary).forEach(function(p){list.push(p)});
   }
   return list;
 }
 function planCandidates(snap,lastUser,hasImg){
   var kind=providerTask(lastUser,hasImg);
-  if(snap.autoMode){
-    var order=[snap.provider,'groq','cf','zai','giga','custom'];
-    var out=[];
-    for(var i=0;i<order.length;i++){
-      var p=order[i];
-      if(out.indexOf(p)>=0)continue;
-      if(!PROVIDERS[p]||!providerReady(p))continue;
-      if(kind==='vision'&&!PROVIDERS[p].vision)continue;
-      if(kind==='long'&&!PROVIDERS[p].tools)continue;
-      out.push(p);
-    }
-    if(!out.length)return {kind:kind,list:[],reason:kind==='vision'?'Нет доступной модели с поддержкой картинок: добавь ключ Groq или выключи автовыбор.':'Нет доступной модели с поддержкой инструментов для этой задачи.'};
-    return {kind:kind,list:out};
+  var primary=snap.provider;
+  var reserves=snap.autoFallback?allowedReserves(primary):[];
+  var cdActive=snap.autoFallback&&cooldownActiveFor(primary);
+  function okFor(p){
+    if(!PROVIDERS[p]||!providerReady(p))return false;
+    if(kind==='vision'&&!PROVIDERS[p].vision)return false;
+    if(kind==='long'&&!PROVIDERS[p].tools)return false;
+    return true;
   }
-  return {kind:kind,list:[snap.provider]};
+  var list=[];
+  if(snap.autoMode){
+    // Автовыбор модели под задачу: основной + разрешённые резервы, подходящие по возможностям.
+    if(okFor(primary))list.push(primary);
+    reserves.forEach(function(p){if(okFor(p))list.push(p)});
+    if(!list.length)return {kind:kind,list:[],reason:kind==='vision'?'Нет доступной модели с поддержкой картинок среди основного и разрешённых резервов.':'Нет подходящей модели с инструментами среди основного и разрешённых резервов.'};
+    if(cdActive&&list.length>1&&list[0]===primary)list=[].concat(list.slice(1),[primary]);
+    return {kind:kind,list:list};
+  }
+  // Обычный диалог: основной провайдер первым; если идёт пауза после лимита (Retry-After) — сначала разрешённый резерв.
+  if(cdActive&&reserves.length){
+    var first=S.reserveCooldown.reserve;
+    if(okFor(first)){
+      list.push(first);
+      reserves.forEach(function(p){if(p!==first&&okFor(p))list.push(p)});
+      if(okFor(primary))list.push(primary);
+      return {kind:kind,list:list};
+    }
+  }
+  if(okFor(primary)||providerReady(primary))list.push(primary);
+  reserves.forEach(function(p){if(okFor(p)&&list.indexOf(p)<0)list.push(p)});
+  return {kind:kind,list:list};
 }
 // ключ Groq берём из настроек: сначала keys.groq, потом любой сохранённый ключ, начинающийся на gsk_
 function groqModel(){
@@ -823,7 +901,9 @@ function cfModel(){
   return m;
 }
 function groqKey(){
-  var k=String(keyFor('groq')||'').trim();
+  var sk=String(sessionKeys.groq||'').trim();
+  if(sk)return sk;
+  var k=String((S.keys&&S.keys.groq)||'').trim();
   if(/^gsk_/.test(k))return k;
   var a=String(S.apiKey||'').trim();
   if(/^gsk_/.test(a))return a;
@@ -840,7 +920,7 @@ function tryLogin(){
   if(v===PASS){
     S=load();$('login').hidden=true;$('app').hidden=false;renderAll();setTimeout(maybeMorningMessage,1200);
     setTimeout(runInitiative,15000);
-    try{localStorage.setItem('gtr_logged','1')}catch(e){}
+    try{localStorage.setItem(LOGGED_KEY,'1')}catch(e){}
   }else{
     $('login-err').hidden=false;
     var b=document.querySelector('.login-box');
@@ -945,20 +1025,96 @@ var _hdrPhoto=$('hdr-photo');if(_hdrPhoto)_hdrPhoto.addEventListener('click',fun
 
 function renderAll(){renderMem();renderLore();renderMood();renderPhoto();renderCycle();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
 
-// --- память ---
+// --- память: строки (старый формат) и объекты {id,text,kind,pinned}, корзина, дубликаты ---
+function memText(m){return typeof m==='string'?m:String((m&&m.text)||'')}
+function memKind(m){if(m&&typeof m==='object'&&m.kind)return m.kind;return 'fact'}
+function memKindLabel(k){return k==='user'?'из чата':(k==='assumption'?'предположение':'факт')}
+function normMemText(t){return String(t||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim()}
+function findDuplicateMemory(text,ignoreIndex){
+  var n=normMemText(text);if(!n)return -1;
+  var list=S.memory||[];
+  for(var i=0;i<list.length;i++){
+    if(i===ignoreIndex)continue;
+    var x=normMemText(memText(list[i]));
+    if(!x)continue;
+    if(x===n)return i;
+    if(isRepeatText(x,n))return i;
+  }
+  return -1;
+}
+function memNote(t){var el=$('mem-note');if(el){el.textContent=t||'';el.style.color=''}}
+function memObjFrom(item){
+  if(item&&typeof item==='object')return item;
+  return {id:'m'+Date.now()+Math.floor(Math.random()*1000),text:String(item||''),kind:'fact',pinned:false,source:'owner',createdAt:Date.now()};
+}
+var memPendingDel=null,memTrashPending=false,memTrashTimer=null;
 function renderMem(){
-  var ul=$('mem-list');ul.innerHTML='';
-  S.memory.forEach(function(m,ix){
+  var ul=$('mem-list');if(!ul)return;ul.innerHTML='';
+  (S.memory||[]).forEach(function(item,ix){
+    var text=memText(item),kind=memKind(item),pinned=!!(item&&typeof item==='object'&&item.pinned);
     var li=document.createElement('li');li.className='item';
-    var sp=document.createElement('span');sp.textContent=m;
-    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';
-    x.addEventListener('click',function(){S.memory.splice(ix,1);save();renderMem()});
-    li.appendChild(sp);li.appendChild(x);ul.appendChild(li);
+    if(pinned)li.style.borderLeft='3px solid var(--accent)';
+    var tag=document.createElement('span');tag.className='mem-tag';tag.textContent=(pinned?'★ ':'')+memKindLabel(kind);
+    var sp=document.createElement('span');sp.textContent=text;sp.style.whiteSpace='pre-wrap';
+    var pin=document.createElement('button');pin.type='button';pin.className='mem-pin';pin.title=pinned?'Открепить':'Закрепить';pin.textContent=pinned?'📌':'📍';
+    pin.addEventListener('click',function(){
+      var o=memObjFrom(S.memory[ix]);o.pinned=!o.pinned;
+      if(!o.id)o.id='m'+Date.now()+ix;
+      S.memory[ix]=o;save();renderMem();
+    });
+    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';x.title='Удалить в корзину';
+    x.addEventListener('click',function(){
+      var now=Date.now();
+      if(!(memPendingDel&&memPendingDel.ix===ix&&now-memPendingDel.t<4000)){
+        memPendingDel={ix:ix,t:now};x.textContent='Точно?';
+        setTimeout(function(){if(memPendingDel&&memPendingDel.ix===ix&&Date.now()-memPendingDel.t>=3990){memPendingDel=null;try{x.textContent='✕'}catch(e){}}},4000);
+        return;
+      }
+      memPendingDel=null;
+      var it=S.memory.splice(ix,1)[0];
+      if(!Array.isArray(S.memoryTrash))S.memoryTrash=[];
+      S.memoryTrash.unshift({id:(it&&it.id)||('t'+Date.now()),text:memText(it),kind:memKind(it),pinned:!!(it&&typeof it==='object'&&it.pinned),deletedAt:Date.now(),orig:(typeof it==='string'?it:JSON.parse(JSON.stringify(it)))});
+      save();renderMem();memNote('Запись убрана в корзину — её можно вернуть.');
+    });
+    li.appendChild(tag);li.appendChild(sp);li.appendChild(pin);li.appendChild(x);ul.appendChild(li);
   });
+  renderMemTrash();
+}
+function renderMemTrash(){
+  var box=$('mem-trash-box');if(!box)return;box.innerHTML='';
+  var trash=Array.isArray(S.memoryTrash)?S.memoryTrash:[];
+  if(!trash.length)return;
+  var h=document.createElement('div');h.className='lbl';h.style.marginTop='18px';h.textContent='Корзина ('+trash.length+')';box.appendChild(h);
+  var ul=document.createElement('ul');
+  trash.forEach(function(t,ti){
+    var li=document.createElement('li');li.className='item';
+    var sp=document.createElement('span');sp.textContent=memText(t)+' — '+memKindLabel(t.kind||'fact');
+    var rb=document.createElement('button');rb.type='button';rb.className='btn secondary';rb.textContent='Вернуть';
+    rb.addEventListener('click',function(){
+      var txt=memText(t);
+      if(findDuplicateMemory(txt,-1)>=0){memNote('Такая запись уже есть в памяти — восстанавливать не нужно.');return}
+      var orig=t.orig;
+      if(orig&&typeof orig==='object'){S.memory.unshift(orig)}
+      else{S.memory.unshift({id:t.id||('m'+Date.now()),text:txt,kind:t.kind||'fact',pinned:!!t.pinned,source:'restored',createdAt:Date.now()})}
+      S.memoryTrash.splice(ti,1);save();renderMem();memNote('Запись возвращена в память.');
+    });
+    li.appendChild(sp);li.appendChild(rb);ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  var clr=document.createElement('button');clr.type='button';clr.className='btn danger';clr.textContent='Очистить корзину навсегда';
+  clr.addEventListener('click',function(){
+    if(!memTrashPending){memTrashPending=true;clr.textContent='Нажми ещё раз, чтобы удалить навсегда';clearTimeout(memTrashTimer);memTrashTimer=setTimeout(function(){memTrashPending=false;try{clr.textContent='Очистить корзину навсегда'}catch(e){}},5000);return}
+    memTrashPending=false;S.memoryTrash=[];save();renderMem();memNote('Корзина очищена.');
+  });
+  box.appendChild(clr);
 }
 $('mem-add').addEventListener('click',function(){
   var v=$('mem-in').value.trim();if(!v)return;
-  S.memory.unshift(v);save();$('mem-in').value='';renderMem();
+  if(findDuplicateMemory(v,-1)>=0){memNote('Такая запись уже есть в памяти — дубликат не добавлен.');return}
+  var ke=$('mem-kind');var kind=(ke&&['fact','user','assumption'].indexOf(ke.value)>=0)?ke.value:'fact';
+  if(!Array.isArray(S.memory))S.memory=[];
+  S.memory.unshift({id:'m'+Date.now(),text:v,kind:kind,pinned:false,source:'owner',createdAt:Date.now()});
+  save();$('mem-in').value='';memNote('');renderMem();
 });
 
 // --- лор ---
@@ -1725,11 +1881,12 @@ function persLevel(n){
 function personalityPrompt(pers){
   ensurePers();
   var src=pers||S.personality;
-  var lines=P_SLIDERS.map(function(p){
-    var v=src[p.key];
-    return '- '+p.label+': '+persLevel(v)+' ('+v+'/100) — '+p.note;
+  var parts=P_SLIDERS.map(function(p){
+    var v=Number(src[p.key])||0;
+    return p.label.toLowerCase()+' '+v+'/100';
   });
-  return '\n\nНАСТРОЙКИ ХАРАКТЕРА (ползунки хозяйки; соблюдай их, они главнее общих слов о стиле):\n'+lines.join('\n');
+  return '\n\nХАРАКТЕР (ползунки хозяйки 0–100, соблюдай их; 100 = максимум): '+parts.join(', ')+'.'+
+    '\nКак это проявляется: разговорность и естественность — длина и живость реплик; эмоциональность — сила эмоций; инициативность и любопытство — сама задаёшь вопросы и темы (при 0 — не начинаешь первой); независимость — споришь, а не соглашаешься; теплота и подколы — тон; официальность и психологический стиль — меньше разговорности; советы — только когда просят или когда параметр высокий; поддакивание — реже соглашайся автоматически.';
 }
 function renderPersonality(){
   ensurePers();
@@ -1743,7 +1900,7 @@ function renderPersonality(){
       row.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(p.label)+'</span><span id="pv-'+p.key+'">'+val+'</span></div><input type="range" min="0" max="100" value="'+val+'" id="ps-'+p.key+'" style="width:100%"><div class="dgr" style="margin:2px 0 0">'+esc(p.note)+'</div>';
       box.appendChild(row);
       var inp=$('ps-'+p.key);
-      if(inp)inp.addEventListener('input',function(){var v=parseInt(this.value,10)||0;S.personality[p.key]=v;var lb=$('pv-'+p.key);if(lb)lb.textContent=v;bumpSettings();persistSetting()});
+      if(inp)inp.addEventListener('input',function(){var v=parseInt(this.value,10)||0;var before=currentStateObj();S.personality[p.key]=v;var lb=$('pv-'+p.key);if(lb)lb.textContent=v;recordStateChange('ползунок «'+p.label+'»',before)});
     });
   }
 }
@@ -1758,15 +1915,26 @@ function renderSettings(){
   })();
   if($('req-est')){
     var _td=todayKey(),_rn=(S.reqEst&&S.reqEst.day===_td)?(S.reqEst.n||0):0;
-    $('req-est').textContent='Запросов к модели сегодня: '+_rn+' (локальная оценка). Доступная квота бесплатного тарифа: неизвестна.';
+    var _lim=(PROVIDERS[S.provider]&&PROVIDERS[S.provider].limits)||'неизвестны';
+    $('req-est').textContent='Локальная оценка приложения: запросов сегодня '+_rn+' (это не данные провайдера). Известные лимиты '+providerName(S.provider)+': '+_lim+'. Фактический остаток неизвестен.';
+  }
+  if($('reserve-note')){
+    var _ra=['groq','cf','zai','giga','custom'].filter(function(p){return S.reserveAllowed&&S.reserveAllowed[p]===true});
+    var _rnn=_ra.length?('Разрешены: '+_ra.map(providerName).join(', ')+'.'):('Ни один резерв не разрешён — автоперехода не будет.');
+    var _cd=S.reserveCooldown;
+    if(_cd&&_cd.until&&_cd.until>Date.now())_rnn+=' Резерв «'+providerName(_cd.reserve||'')+'» активен до '+new Date(_cd.until).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' (причина: '+(_cd.reason||'сбой')+').';
+    $('reserve-note').textContent=_rnn;
   }
   $('prov-groq').classList.toggle('act',S.provider==='groq');
   $('prov-giga').classList.toggle('act',S.provider==='giga');
   $('prov-zai').classList.toggle('act',S.provider==='zai');
   $('prov-cf').classList.toggle('act',S.provider==='cf');
   $('prov-custom').classList.toggle('act',S.provider==='custom');
+  if($('as-on'))$('as-on').classList.toggle('act',S.autoSelect===true);
+  if($('as-off'))$('as-off').classList.toggle('act',S.autoSelect!==true);
   if($('af-on'))$('af-on').classList.toggle('act',S.autoFallback===true);
   if($('af-off'))$('af-off').classList.toggle('act',S.autoFallback!==true);
+  document.querySelectorAll('.reserve-btn').forEach(function(b){b.classList.toggle('act',!!(S.reserveAllowed&&S.reserveAllowed[b.getAttribute('data-res')]===true))});
   if($('am-on'))$('am-on').classList.toggle('act',S.autoMemory!==false);
   if($('am-off'))$('am-off').classList.toggle('act',S.autoMemory===false);
   if($('cf-group'))$('cf-group').hidden=(S.provider!=='cf');
@@ -1784,7 +1952,7 @@ function renderSettings(){
 
   $('key-state').style.color='';
   $('key-state').classList.remove('errhint');
-  $('key-state').textContent=keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён';
+  $('key-state').textContent=sessionKeys[S.provider]?('Ключ '+providerName(S.provider)+' временный — действует только до закрытия вкладки и не сохранён'):(keyFor(S.provider)?('Ключ '+providerName(S.provider)+' сохранён ('+keyFor(S.provider).slice(0,4)+'…) — у каждого провайдера свой ключ'):'Ключ '+providerName(S.provider)+' пока не сохранён');
   $('voice-on').classList.toggle('act',S.voiceMode!==false);
   $('voice-off').classList.toggle('act',S.voiceMode===false);
   $('voice-pick').value=S.voicePick;
@@ -1823,32 +1991,65 @@ function persistSetting(){
   }
   return ok;
 }
-$('prov-groq').addEventListener('click',function(){S.provider='groq';bumpSettings();persistSetting();renderSettings()});
-$('prov-giga').addEventListener('click',function(){S.provider='giga';bumpSettings();persistSetting();renderSettings()});
-$('prov-zai').addEventListener('click',function(){S.provider='zai';bumpSettings();persistSetting();renderSettings()});
-$('prov-cf').addEventListener('click',function(){S.provider='cf';bumpSettings();persistSetting();renderSettings()});
-$('prov-custom').addEventListener('click',function(){S.provider='custom';bumpSettings();persistSetting();renderSettings()});
-if($('af-on'))$('af-on').addEventListener('click',function(){S.autoFallback=true;bumpSettings();persistSetting();renderSettings()});
-if($('af-off'))$('af-off').addEventListener('click',function(){S.autoFallback=false;bumpSettings();persistSetting();renderSettings()});
+function setProvider(p){
+  if(!PROVIDERS[p])return;
+  var before=currentStateObj();
+  S.provider=p;
+  recordStateChange('кнопка «Провайдер»',before);
+  renderSettings();
+}
+$('prov-groq').addEventListener('click',function(){setProvider('groq')});
+$('prov-giga').addEventListener('click',function(){setProvider('giga')});
+$('prov-zai').addEventListener('click',function(){setProvider('zai')});
+$('prov-cf').addEventListener('click',function(){setProvider('cf')});
+$('prov-custom').addEventListener('click',function(){setProvider('custom')});
+if($('as-on'))$('as-on').addEventListener('click',function(){var b=currentStateObj();S.autoSelect=true;recordStateChange('переключатель «Автовыбор под задачу»',b);renderSettings()});
+if($('as-off'))$('as-off').addEventListener('click',function(){var b=currentStateObj();S.autoSelect=false;recordStateChange('переключатель «Автовыбор под задачу»',b);renderSettings()});
+if($('af-on'))$('af-on').addEventListener('click',function(){var b=currentStateObj();S.autoFallback=true;recordStateChange('переключатель «Авторезерв»',b);renderSettings()});
+if($('af-off'))$('af-off').addEventListener('click',function(){var b=currentStateObj();S.autoFallback=false;recordStateChange('переключатель «Авторезерв»',b);renderSettings()});
+document.querySelectorAll('.reserve-btn').forEach(function(b){
+  b.addEventListener('click',function(){
+    var p=this.getAttribute('data-res');
+    if(!PROVIDERS[p])return;
+    if(!S.reserveAllowed||typeof S.reserveAllowed!=='object')S.reserveAllowed={};
+    var rb=currentStateObj();
+    S.reserveAllowed[p]=!S.reserveAllowed[p];
+    recordStateChange('кнопка «Резерв: '+providerName(p)+'»',rb);renderSettings();
+  });
+});
 if($('am-on'))$('am-on').addEventListener('click',function(){S.autoMemory=true;save();renderSettings()});
 if($('am-off'))$('am-off').addEventListener('click',function(){S.autoMemory=false;save();renderSettings()});
 if($('cf-save'))$('cf-save').addEventListener('click',function(){
+  var before=currentStateObj();
   S.cfAccount=$('cf-account').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.cfModel=$('cf-model').value;
-  bumpSettings();persistSetting();renderSettings();
+  recordStateChange('настройки Cloudflare',before);renderSettings();
 });
 $('custom-save').addEventListener('click',function(){
+  var before=currentStateObj();
   S.customUrl=$('custom-url').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.customModel=$('custom-model').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
-  bumpSettings();persistSetting();renderSettings();
+  recordStateChange('настройки «Другой API»',before);renderSettings();
+});
+if($('custom-preset'))$('custom-preset').addEventListener('change',function(){
+  var urls={openrouter:'https://openrouter.ai/api/v1',cerebras:'https://api.cerebras.ai/v1',mistral:'https://api.mistral.ai/v1'};
+  if(urls[this.value])$('custom-url').value=urls[this.value];
 });
 if($('groq-model-save'))$('groq-model-save').addEventListener('click',function(){
+  var before=currentStateObj();
   var v=$('groq-model').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   if(v)S.groqModel=v;
-  bumpSettings();persistSetting();renderSettings();
+  recordStateChange('настройки модели Groq',before);renderSettings();
 });
 $('key-save').addEventListener('click',function(){
   var v=$('key-in').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');if(!v)return;
+  if($('key-session')&&$('key-session').checked){
+    sessionKeys[S.provider]=v;
+    $('key-in').value='';
+    renderSettings();
+    return;
+  }
+  delete sessionKeys[S.provider];
   if(!S.keys)S.keys={groq:'',giga:'',zai:'',custom:'',cf:''};
   S.keys[S.provider]=v;S.apiKey=v;persistSetting();renderSettings();
 });
@@ -1877,16 +2078,18 @@ $('tz-save').addEventListener('click',function(){S.tz=$('tz-in').value.trim();sa
   document.querySelectorAll('#mood-switch .mood-btn').forEach(function(b){
     b.addEventListener('click',function(){
       var md=this.getAttribute('data-mood');
+      var before=currentStateObj();
       S.mood=(S.mood===md)?null:md;
-      bumpSettings();persistSetting();renderSettings();
+      recordStateChange('кнопка «Настроение»',before);renderSettings();
     });
   });
   document.querySelectorAll('#mode-switch .mode-btn').forEach(function(b){
     b.addEventListener('click',function(){
       var md=this.getAttribute('data-mode');
       if(['normal','business','warm'].indexOf(md)<0)return;
+      var before=currentStateObj();
       S.mode=md;
-      bumpSettings();persistSetting();renderSettings();
+      recordStateChange('кнопка «Режим общения»',before);renderSettings();
     });
   });
 if($('theme-sel'))$('theme-sel').addEventListener('change',function(){S.theme=this.value;save();applyTheme()});
@@ -1976,6 +2179,14 @@ function exportMemory(){
 function validateBackupState(s){
   if(!s||typeof s!=='object'||Array.isArray(s))return 'Данные в файле повреждены: неверная структура. Ничего не изменено.';
   if(s.memory!==undefined&&!Array.isArray(s.memory))return 'Структура не совпадает: memory должна быть списком. Ничего не изменено.';
+  if(Array.isArray(s.memory)){
+    for(var mi=0;mi<s.memory.length;mi++){
+      var mv=s.memory[mi];
+      if(typeof mv==='string')continue;
+      if(!mv||typeof mv!=='object'||typeof mv.text!=='string')return 'Структура памяти не совпадает: запись №'+(mi+1)+' должна быть строкой или объектом с полем text. Ничего не изменено.';
+    }
+  }
+  if(s.memoryTrash!==undefined&&!Array.isArray(s.memoryTrash))return 'Структура не совпадает: memoryTrash должна быть списком. Ничего не изменено.';
   if(s.lore!==undefined&&!Array.isArray(s.lore)&&typeof s.lore!=='string')return 'Структура не совпадает: lore должен быть списком или текстом. Ничего не изменено.';
   if(s.diary!==undefined&&!Array.isArray(s.diary))return 'Структура не совпадает: diary должен быть списком. Ничего не изменено.';
   if(s.chat!==undefined&&!Array.isArray(s.chat))return 'Структура не совпадает: chat должен быть списком. Ничего не изменено.';
@@ -2018,8 +2229,11 @@ function backupCounts(state){
   var chats=arr(state.chats),msgs=0;
   chats.forEach(function(c){if(c&&Array.isArray(c.messages))msgs+=c.messages.length});
   var cyc=state.cycle&&Array.isArray(state.cycle.periods)?state.cycle.periods.length:0;
+  var memList=arr(state.memory),seen={},dupes=0;
+  memList.forEach(function(x){var k=normMemText(typeof x==='string'?x:(x&&x.text)||'');if(!k)return;if(seen[k])dupes++;seen[k]=1});
   return {
-    memory:arr(state.memory).length,
+    memory:memList.length,
+    memoryDupes:dupes,
     lore:arr(state.lore).length,
     diary:arr(state.diary).length,
     chats:chats.length,
@@ -2035,6 +2249,7 @@ function backupPreview(state,version){
   var parts=[
     'Версия файла: '+version+'.',
     'Память: в файле '+a.memory+', сейчас '+b.memory+'.',
+    'Дубликатов в памяти файла: '+a.memoryDupes+' (автоматически не удаляются).',
     'Лор: '+a.lore+', сейчас '+b.lore+'.',
     'Дневник: '+a.diary+', сейчас '+b.diary+'.',
     'Чаты: '+a.chats+' ('+a.messages+' сообщений), сейчас '+b.chats+' ('+b.messages+').',
@@ -2091,8 +2306,7 @@ $('backup-yes').addEventListener('click',function(){
     var keepKeys=S.keys||{},keepApiKey=S.apiKey||'';
     var next=JSON.parse(JSON.stringify(imp.state));
     next.keys=keepKeys;next.apiKey=keepApiKey;
-    next.memory=dedupeStrings(next.memory);
-    if(Array.isArray(next.lore))next.lore=dedupeStrings(next.lore);
+    // Память и лор переносим как есть: дубликаты не удаляем автоматически.
     localStorage.setItem(SKEY,JSON.stringify(next));
   }catch(e){
     resetBackupConfirm();
@@ -2229,7 +2443,7 @@ function renderChat(){
     box.appendChild(ph);
   }
   var prevDate='';
-  S.chat.forEach(function(m){
+  S.chat.forEach(function(m,ix){
     if(m.date&&m.date!==prevDate){
       var sep=document.createElement('div');sep.className='date-separator';sep.textContent=m.date;
       box.appendChild(sep);prevDate=m.date;
@@ -2247,16 +2461,30 @@ function renderChat(){
       if(m.time)rowU.appendChild(timeNode(m.time));
       rowU.appendChild(d);box.appendChild(rowU);
     }else{
-      var hasG=!!(m.content&&String(m.content).trim())||!!m.img;
+      var av=activeVariant(m);
+      var content=av.content, meta=av.meta||m.meta;
+      var hasG=!!(content&&String(content).trim())||!!m.img;
       if(!hasG)return;
       var row=document.createElement('div');row.className='grow';
       var g=document.createElement('div');g.className='bub g';
-      renderAssistant(g,m.content||'');
-      if(m.content&&String(m.content).trim()){var cbg=document.createElement('button');cbg.className='copybtn';cbg.type='button';cbg.textContent='📋';cbg.title='Копировать';cbg.addEventListener('click',function(e){e.stopPropagation();copyToClipboard(String(m.content||'').replace(/<img[^>]*>/g,'').trim())});g.appendChild(cbg)}
+      renderAssistant(g,content||'');
+      if(content&&String(content).trim()){var cbg=document.createElement('button');cbg.className='copybtn';cbg.type='button';cbg.textContent='📋';cbg.title='Копировать';cbg.addEventListener('click',function(e){e.stopPropagation();copyToClipboard(String(content||'').replace(/<img[^>]*>/g,'').trim())});g.appendChild(cbg)}
       row.appendChild(avaNode());row.appendChild(g);
       if(m.time)row.appendChild(timeNode(m.time));
       box.appendChild(row);
-      if(m.meta&&metaText(m.meta)){var mtEl=document.createElement('div');mtEl.className='msg-meta';mtEl.textContent=metaText(m.meta);box.appendChild(mtEl)}
+      if(meta&&metaText(meta)){var mtEl=document.createElement('div');mtEl.className='msg-meta';mtEl.textContent=metaText(meta);box.appendChild(mtEl)}
+      var act=document.createElement('div');act.className='msg-actions';
+      if(av.count>1){
+        var pv=document.createElement('button');pv.type='button';pv.textContent='◀';pv.title='Предыдущий вариант';
+        pv.addEventListener('click',function(){switchVariant(m,av.index-1)});
+        var cnt=document.createElement('span');cnt.className='varcount';cnt.textContent='Вариант '+(av.index+1)+' из '+av.count;
+        var nx=document.createElement('button');nx.type='button';nx.textContent='▶';nx.title='Следующий вариант';
+        nx.addEventListener('click',function(){switchVariant(m,av.index+1)});
+        act.appendChild(pv);act.appendChild(cnt);act.appendChild(nx);
+      }
+      var rg=document.createElement('button');rg.type='button';rg.className='regen';rg.title='Сгенерировать заново (текущий вариант сохранится)';rg.textContent='↻ Заново';
+      rg.addEventListener('click',function(){regenerateMessage(ix)});
+      act.appendChild(rg);box.appendChild(act);
     }
   });
   chatBottom();
@@ -2377,6 +2605,81 @@ var MOOD_RULES={
  'Нормальное':'тон спокойный и тёплый, без драмы, агрессии и гипербол; на серьёзные реплики отвечай серьёзно.'
 };
 function modeLabel(m){var r=MODE_RULES[m]||MODE_RULES.normal;return r.label}
+// --- состояние и история его изменений (компактно) ---
+function currentStateObj(){
+  ensurePers();
+  var o={mode:S.mode||'normal',mood:S.mood||null,provider:S.provider||'groq',model:providerModel(S.provider||'groq'),autoSelect:S.autoSelect===true,autoFallback:S.autoFallback===true,reserves:['groq','cf','zai','giga','custom'].filter(function(p){return S.reserveAllowed&&S.reserveAllowed[p]===true}).join(',')};
+  P_SLIDERS.forEach(function(p){o[p.key]=S.personality[p.key]});
+  return o;
+}
+function stateDisplay(k,v){
+  if(v===null||v===undefined||v==='')return 'нет';
+  if(k==='mode')return modeLabel(v);
+  if(k==='provider'){return PROVIDERS[v]?PROVIDERS[v].name:String(v)}
+  if(k==='mood')return String(v);
+  if(typeof v==='boolean')return v?'вкл':'выкл';
+  return String(v);
+}
+function stateLabel(k){
+  if(k==='mode')return 'режим';
+  if(k==='mood')return 'настроение';
+  if(k==='provider')return 'провайдер';
+  if(k==='model')return 'модель';
+  if(k==='autoSelect')return 'автовыбор под задачу';
+  if(k==='autoFallback')return 'авторезерв';
+  if(k==='reserves')return 'разрешённые резервы';
+  var p=P_SLIDERS.filter(function(x){return x.key===k})[0];
+  return p?p.label.toLowerCase():k;
+}
+function diffStates(a,b){
+  var out=[];
+  if(!a||!b)return out;
+  Object.keys(b).forEach(function(k){
+    if(k==='model'&&a.provider!==b.provider)return;
+    if(a[k]!==b[k])out.push({k:k,from:a[k]===undefined?null:a[k],to:b[k]});
+  });
+  return out;
+}
+function fmtChangeTime(t){
+  try{var d=new Date(t);return pad2(d.getHours())+':'+pad2(d.getMinutes())+' '+pad2(d.getDate())+'.'+pad2(d.getMonth()+1)}catch(e){return ''}
+}
+function recordStateChange(source,before){
+  var after=currentStateObj();
+  var ch=diffStates(before,after);
+  if(!ch.length)return;
+  var now=Date.now();
+  if(!Array.isArray(S.stateLog))S.stateLog=[];
+  var last=S.stateLog[0];
+  // быстрые движения одного ползунка объединяем в одно изменение
+  if(last&&ch.length===1&&last.changes&&last.changes.length===1&&last.changes[0].k===ch[0].k&&last.src===source&&now-(last.t||0)<2500){
+    last.changes[0].to=ch[0].to;last.t=now;
+  }else{
+    S.stateLog.unshift({t:now,src:source||'настройки',changes:ch});
+    if(S.stateLog.length>20)S.stateLog=S.stateLog.slice(0,20);
+  }
+  S.lastState=before;
+  bumpSettings();persistSetting();
+}
+function compactStateLine(st){
+  if(!st)return '';
+  var sl=P_SLIDERS.map(function(p){return p.label.toLowerCase()+' '+st[p.key]}).join(', ');
+  return 'режим='+stateDisplay('mode',st.mode)+'; настроение='+stateDisplay('mood',st.mood)+'; провайдер='+stateDisplay('provider',st.provider)+'; модель='+(st.model||'—')+'; ползунки: '+sl;
+}
+function stateBlock(snap){
+  if(!snap||!snap.state)return '';
+  var out='\n\nСОСТОЯНИЕ (компактный снимок): '+compactStateLine(snap.state)+'.';
+  if(snap.prevState)out+='\nПредыдущее состояние (до последнего изменения): '+compactStateLine(snap.prevState)+'.';
+  var log=(snap.stateLog||[]).slice(0,4);
+  if(log.length){
+    out+='\nПоследние изменения:';
+    log.forEach(function(e){
+      var ch=(e.changes||[]).map(function(c){return stateLabel(c.k)+' '+stateDisplay(c.k,c.from)+'→'+stateDisplay(c.k,c.to)}).join(', ');
+      out+=' '+fmtChangeTime(e.t)+' ('+(e.src||'настройки')+'): '+ch+';';
+    });
+  }
+  out+='\nЕсли она спрашивает, какие настройки, режим, настроение или ползунки менялись, — отвечай по этим данным, не угадывай. Без такого вопроса не перечисляй настройки и числа.';
+  return out;
+}
 // Единый неизменяемый снимок настроек на ход. Собирается в начале каждого нового хода из S.
 function makeTurnSnapshot(chatId){
   ensurePers();
@@ -2384,6 +2687,12 @@ function makeTurnSnapshot(chatId){
   var pers={};
   Object.keys(S.personality||{}).forEach(function(k){pers[k]=S.personality[k]});
   Object.freeze(pers);
+  var cur=currentStateObj();
+  var prev=S.lastState?JSON.parse(JSON.stringify(S.lastState)):null;
+  var slog=JSON.parse(JSON.stringify((S.stateLog||[]).slice(0,4)));
+  if(prev)Object.freeze(prev);
+  slog.forEach(function(e){Object.freeze(e)});
+  Object.freeze(slog);
   return Object.freeze({
     chatId: chatId||S.activeChatId||null,
     mode: mode,
@@ -2391,9 +2700,13 @@ function makeTurnSnapshot(chatId){
     settingsRev: typeof S.settingsRev==='number'?S.settingsRev:0,
     provider: S.provider||'groq',
     model: providerModel(S.provider||'groq'),
-    autoMode: S.autoFallback===true,
+    autoMode: S.autoSelect===true,
+    autoFallback: S.autoFallback===true,
     charName: charName(),
     personality: pers,
+    state: Object.freeze(cur),
+    prevState: prev,
+    stateLog: slog,
     ts: Date.now()
   });
 }
@@ -2476,7 +2789,7 @@ function sysPrompt(snap){
 Пиши простым русским языком, без английских слов.
 Длина не ограничена, если просят развёрнутый ответ. В обычной болтовне — коротко.`;
   base += '\n\nИНСТРУМЕНТЫ: у тебя есть калькулятор, текущие дата и время, поиск по памяти и истории. Используй их, когда нужно посчитать, уточнить дату или вспомнить факт. Не выдумывай результаты вычислений — считай через calculator. Правила безопасности и разрешения инструментов одинаковы при любом режиме и настроении.';
-  return base + personalityPrompt(snap.personality) + promptToggles(snap);
+  return base + personalityPrompt(snap.personality) + promptToggles(snap) + stateBlock(snap);
 }
 // Блоки памяти, лора, дневника и трекеров — отдельно от системного промпта, отдельными секциями.
 var LORE_STOP={это:1,этот:1,эта:1,эти:1,как:1,что:1,чтобы:1,когда:1,если:1,или:1,для:1,про:1,над:1,под:1,при:1,без:1,там:1,тут:1,вот:1,уже:1,ещё:1,еще:1,тоже:1,очень:1,просто:1,вообще:1,меня:1,тебя:1,себя:1,него:1,неё:1,нее:1,них:1,они:1,она:1,оно:1,было:1,были:1,быть:1,будет:1,будут:1,может:1,можно:1,надо:1,нужно:1,потом:1,сейчас:1,сегодня:1,завтра:1,вчера:1,всегда:1,никогда:1,какой:1,какая:1,какие:1,который:1,которая:1,которые:1,свой:1,своя:1,свои:1,этого:1,этой:1,этом:1,всех:1,всём:1,всем:1,самый:1,самая:1,самые:1,только:1,даже:1,ведь:1,разве:1,лишь:1,более:1,менее:1,после:1,перед:1,через:1,между:1,около:1,вокруг:1,пока:1,куда:1,откуда:1,почему:1,зачем:1,такой:1,такая:1,такие:1,такое:1};
@@ -2505,7 +2818,7 @@ function relevantLore(lu){
 }
 // Память достаём по словам реплики: релевантные факты впереди, остальные — фоном.
 function relevantMemory(lu){
-  var list=(S.memory||[]).map(function(x){return String(x||'')}).filter(function(x){return x.trim()});
+  var list=(S.memory||[]).map(function(x){return memText(x)}).filter(function(x){return x.trim()});
   if(!list.length)return [];
   var q=loreStems(lu),qk=Object.keys(q);
   if(!qk.length)return list.slice(0,8);
@@ -2516,7 +2829,21 @@ function relevantMemory(lu){
     scored.push({ix:ix,item:item,hits:hits});
   });
   scored.sort(function(a,b){return b.hits-a.hits||a.ix-b.ix});
-  return scored.slice(0,8).map(function(x){return x.item});
+  var hitItems=scored.filter(function(x){return x.hits>0}),rest=scored.filter(function(x){return !x.hits});
+  if(hitItems.length)return hitItems.slice(0,5).map(function(x){return x.item}).concat(rest.slice(0,2).map(function(x){return x.item}));
+  return scored.slice(0,6).map(function(x){return x.item});
+}
+// Ограничиваем только то, что отправляем модели; оригинальная история в S.chat не меняется.
+function trimHistory(hist,maxChars){
+  var out=(hist||[]).slice();
+  if(out.length<=2)return out;
+  var total=0;
+  out.forEach(function(x){total+=String(x.content||'').length+(x.img?2000:0)});
+  while(total>maxChars&&out.length>2){
+    var first=out.shift();
+    total-=String(first.content||'').length+(first.img?2000:0);
+  }
+  return out;
 }
 function contextPrompt(lastUser){
   var lu=String(lastUser||'');
@@ -2725,13 +3052,75 @@ function retryAfterSeconds(res){
   }catch(e){}
   return 0;
 }
-async function requestWithRetries(provider,key,buildBody,budget){
+// Потоковый запрос (SSE) с поддержкой остановки. Если сервер вернул обычный JSON — обрабатываем как обычно.
+function streamFetch(provider,body,key,turn,onDelta){
+  return new Promise(function(resolve){
+    var url=(provider==='groq')?'/api/groq':(provider==='cf'?'/api/cf':'/api/chat');
+    var ctl=null;
+    if(typeof AbortController!=='undefined'){try{ctl=new AbortController();if(turn)turn.ctl=ctl;}catch(e){}}
+    var b=Object.assign({},body,{stream:true});
+    var timer=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}},40000);
+    var finished=false;
+    var done=function(res){if(finished)return;finished=true;clearTimeout(timer);if(turn&&turn.ctl===ctl)turn.ctl=null;resolve(res)};
+    fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'x-provider':provider},body:JSON.stringify(b),cache:'no-store',signal:ctl?ctl.signal:undefined}).then(function(r){
+      if(!r.ok){return r.text().then(function(t){clearTimeout(timer);var j=null;try{j=JSON.parse(t)}catch(e){};done({ok:false,r:r,j:j,text:t})})}
+      var ct='';try{ct=r.headers.get('content-type')||''}catch(e){}
+      if(ct.indexOf('text/event-stream')<0||!r.body||!r.body.getReader){
+        return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){};done({ok:true,r:r,j:j,text:t})});
+      }
+      var reader=r.body.getReader(),dec=new TextDecoder(),buf='',full='',tools=[];
+      function pump(){
+        return reader.read().then(function(chunk){
+          if(chunk.done){
+            done({ok:true,r:r,j:{choices:[{message:{role:'assistant',content:full||null,tool_calls:tools.length?tools:undefined}}]},text:''});
+            return;
+          }
+          clearTimeout(timer);timer=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}},30000);
+          buf+=dec.decode(chunk.value,{stream:true});
+          var lines=buf.split(/\r?\n/);buf=lines.pop();
+          for(var i=0;i<lines.length;i++){
+            var line=lines[i].trim();if(!line||line.indexOf('data:')!==0)continue;
+            var payload=line.slice(5).trim();if(payload==='[DONE]')continue;
+            var jj=null;try{jj=JSON.parse(payload)}catch(e){continue}
+            var ch=jj&&jj.choices&&jj.choices[0];var d=ch&&ch.delta;if(!d)continue;
+            if(typeof d.content==='string'&&d.content){full+=d.content;if(onDelta){try{onDelta(full)}catch(e){}}}
+            if(Array.isArray(d.tool_calls)){
+              d.tool_calls.forEach(function(tc){
+                var ix=(typeof tc.index==='number')?tc.index:tools.length;
+                if(!tools[ix])tools[ix]={id:tc.id||('t'+ix),type:'function',function:{name:'',arguments:''}};
+                if(tc.id)tools[ix].id=tc.id;
+                if(tc.function){if(tc.function.name)tools[ix].function.name+=tc.function.name;if(tc.function.arguments)tools[ix].function.arguments+=tc.function.arguments;}
+              });
+            }
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function(e){
+      clearTimeout(timer);
+      var aborted=!!(turn&&turn.aborted)||!!(e&&(e.name==='AbortError'||/abort/i.test(String(e.name||''))));
+      done({aborted:aborted,net:true,err:e,text:''});
+    });
+  });
+}
+async function requestWithRetries(provider,key,buildBody,budget,streamOpts){
   if(!budget)budget={extra:0};
   var tmo=attemptTimeout(provider);
   lastTimeoutMs=tmo;
-  var res=await apiFetch(buildBody(provider),key,provider,tmo);
-  countRequest();
-  if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
+  var res;
+  if(streamOpts&&streamOpts.turn){
+    res=await streamFetch(provider,buildBody(provider),key,streamOpts.turn,streamOpts.onDelta);
+    countRequest();
+    if(res&&res.aborted)return res;
+    if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
+  }else{
+    res=await apiFetch(buildBody(provider),key,provider,tmo);
+    countRequest();
+    if(isOk(res)&&(answerText(res)||hasToolCalls(res)))return res;
+  }
+  // Не повторяем запрос, если вывод уже начался или пользователь остановил генерацию.
+  if(streamOpts&&streamOpts.turn&&(streamOpts.turn.aborted||streamOpts.turn.partial))return res;
   if(budget.extra<1&&canRetryOnce(res)){
     budget.extra++;
     await wait(RETRY_PAUSE);
@@ -2779,7 +3168,7 @@ async function extractAutoMemory(userText,replyText){
     var txt=answerText(res).trim();
     if(!txt||/^нет[.!]?$/i.test(txt))return;
     var norm=function(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim()};
-    var have={};(S.memory||[]).forEach(function(m){have[norm(m)]=1});
+    var have={};(S.memory||[]).forEach(function(m){have[norm(memText(m))]=1});
     var added=0;
     txt.split(/\r?\n/).forEach(function(line){
       var f=line.replace(/^[\s\-–—•*]+/,'').replace(/^\d+[.)]\s*/,'').trim();
@@ -2798,8 +3187,9 @@ async function extractAutoMemory(userText,replyText){
       if(fw.length&&unWords.length&&!fw.some(function(w){
         return unWords.some(function(u){return u.indexOf(w)>=0||w.indexOf(u)>=0||u.slice(0,4)===w.slice(0,4)});
       }))return;
+      if(findDuplicateMemory(f,-1)>=0)return;
       have[k]=1;
-      S.memory.unshift(f);added++;
+      S.memory.unshift({id:'m'+Date.now()+'-'+added,text:f,kind:'fact',pinned:false,source:'auto',createdAt:Date.now()});added++;
     });
     if(!added)return;
     if(S.memory.length>60)S.memory=S.memory.slice(0,60);
@@ -2887,14 +3277,78 @@ function providerReqBody(prov,msgs,temperature,maxTokens){
   if(prov==='cf'){b.accountId=(S.cfAccount||'').trim();b.model=cfModel();if(/glm-4\.7-flash|kimi/i.test(b.model))b.chat_template_kwargs={enable_thinking:false};else if(/gpt-oss|qwen/i.test(b.model))b.reasoning_effort='high'}
   return b;
 }
-async function runVerify(pick,answerSrc){
+function verifyProviders(author){
+  var order=['groq','cf','zai','giga','custom'],out=[];
+  order.forEach(function(p){
+    if(!PROVIDERS[p]||!providerReady(p))return;
+    if(p===author)return;
+    if(p===S.provider||(S.reserveAllowed&&S.reserveAllowed[p]===true))out.push(p);
+  });
+  return out;
+}
+function lastAssistantMsg(){
+  for(var i=(S.chat||[]).length-1;i>=0;i--){var m=S.chat[i];if(m.role==='assistant'&&String(m.content||'').trim())return {m:m,i:i}}
+  return null;
+}
+function verifyPrevQuestion(idx){
+  for(var i=idx-1;i>=0;i--){if(S.chat[i].role==='user')return String(S.chat[i].content||'')}
+  return '';
+}
+function anonText(t){
+  t=String(t||'');
+  function replName(nm,to){
+    nm=String(nm||'').trim();if(!nm)return;
+    t=t.split(nm).join(to);
+    var stem=nm.replace(/[ая]$/,'');
+    if(stem.length>=3){
+      try{
+        var re=new RegExp(stem.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(а|ы|е|у|ой|ою|ам|ами|ах|ей|ею|ю)?(?![а-яёa-z])','gi');
+        t=t.replace(re,to);
+      }catch(e){}
+    }
+  }
+  replName(S.name,'Пользователь');
+  replName(charName(),'Ассистент');
+  return t;
+}
+function buildVerifyPayload(mode,opts){
+  opts=opts||{};
+  var last=lastAssistantMsg();
+  if(!last)return {err:'нечего проверять: в этом чате ещё нет ответа'};
+  var answer=String(last.m.content||'');
+  var question=verifyPrevQuestion(last.i);
+  var anon=!!opts.anon;
+  if(anon){answer=anonText(answer);question=anonText(question)}
+  var parts=[],desc=[];
+  parts.push('Ответ для проверки:\n'+answer);
+  desc.push('ответ ('+answer.length+' знаков)');
+  if(mode==='qa'||mode==='deep'){
+    if(question){parts.push('Вопрос:\n'+question);desc.push('вопрос ('+question.length+' знаков)')}
+  }
+  if(mode==='deep'){
+    var selMem=Array.isArray(opts.memory)?opts.memory:[];
+    if(selMem.length&&!anon){
+      var mtxt=selMem.map(function(i){var m=S.memory[i];return m?'- '+memText(m):''}).filter(Boolean);
+      if(mtxt.length){parts.push('Выбранные записи памяти:\n'+mtxt.join('\n'));desc.push('память: '+mtxt.length+' записей')}
+    }
+    var selHist=Array.isArray(opts.history)?opts.history:[];
+    if(selHist.length&&!anon){
+      var htxt=selHist.map(function(i){var m=S.chat[i];if(!m||!String(m.content||'').trim())return '';return (m.role==='user'?'Она: ':'Ассистент: ')+String(m.content||'').slice(0,800)}).filter(Boolean);
+      if(htxt.length){parts.push('Выбранные сообщения истории:\n'+htxt.join('\n'));desc.push('история: '+htxt.length+' сообщений')}
+    }
+    if(Array.isArray(opts.extra)&&opts.extra.trim()){parts.push('Дополнительный контекст:\n'+(anon?anonText(opts.extra):opts.extra).slice(0,2000));desc.push('доп. контекст ('+String(opts.extra).length+' знаков)')}
+  }
+  if(anon)desc.push('личные данные исключены: имя заменено, память/лор/история не отправляются');
+  return {text:parts.join('\n\n'),desc:desc.join('; ')};
+}
+async function runVerifyPayload(pick,text){
   var key=pick==='groq'?groqKey():keyFor(pick);
   if(!key){notice('Нет ключа для '+providerName(pick)+'.');return}
   var w=notice('Проверяю ответ в '+providerName(pick)+' ('+providerModel(pick)+')…');
   try{
     var msgs=[
-      {role:'system',content:'Ты — проверяющий. Проверь ответ на фактические ошибки, противоречия и выдумки. Верни коротко по-русски: что неверно и как исправить. Если всё верно — напиши «Ошибок не вижу». Не переписывай весь ответ.'},
-      {role:'user',content:'Ответ для проверки:\n'+String(answerSrc||'').slice(0,4000)}
+      {role:'system',content:'Ты — проверяющий. Проверь присланные материалы на фактические ошибки, противоречия и выдумки. Верни коротко по-русски: что неверно и как исправить. Если всё верно — напиши «Ошибок не вижу». Не переписывай весь ответ.'},
+      {role:'user',content:text}
     ];
     var res=await requestWithRetries(pick,key,function(){return providerReqBody(pick,msgs,0.1,350)});
     if(w&&w.parentNode)w.parentNode.removeChild(w);
@@ -2909,30 +3363,132 @@ async function runVerify(pick,answerSrc){
     notice('Проверка не получилась: '+String(e&&e.message||e));
   }
 }
+async function runVerify(pick,answerSrc){return runVerifyPayload(pick,'Ответ для проверки:\n'+String(answerSrc||''))}
 function showVerifyOffer(){
-  var last=null;
-  for(var i=(S.chat||[]).length-1;i>=0;i--){var m=S.chat[i];if(m.role==='assistant'&&String(m.content||'').trim()){last=m;break}}
+  var last=lastAssistantMsg();
   if(!last){notice('Нечего проверять: в этом чате ещё нет ответа.');return}
-  var author=(last.meta&&last.meta.provider)?last.meta.provider:null;
-  var order=['groq','cf','zai','giga','custom'],pick=null;
-  for(var oi=0;oi<order.length;oi++){
-    var p=order[oi];
-    if(p===author)continue;
-    if(!PROVIDERS[p]||!providerReady(p))continue;
-    pick=p;break;
-  }
-  if(!pick){notice('Нет второй модели с ключом для независимой проверки. Добавь ключ другого провайдера в Настройках.');return}
+  var author=(last.m.meta&&last.m.meta.provider)?last.m.meta.provider:null;
+  var cands=verifyProviders(author);
+  if(!cands.length){notice('Нет второй разрешённой модели с ключом для независимой проверки. Добавь ключ и разреши провайдера в списке резервов.');return}
+  var pick=cands[0],mode='answer',anon=false;
   var row=document.createElement('div');row.className='bub g note';
-  var sp=document.createElement('span');
-  sp.textContent='Независимая проверка: отправить последний ответ (только его текст, без памяти, истории и имени) в '+providerName(pick)+' ('+providerModel(pick)+')?';
-  row.appendChild(sp);
+  var info=document.createElement('div');
+  var modeRow=document.createElement('div');modeRow.className='row';modeRow.style.marginTop='6px';
+  var provRow=document.createElement('div');provRow.className='row';provRow.style.marginTop='6px';
+  var anonLab=document.createElement('label');anonLab.className='dgr';anonLab.style.display='block';anonLab.style.marginTop='6px';
+  var anonCb=document.createElement('input');anonCb.type='checkbox';anonLab.appendChild(anonCb);var anonSp=document.createElement('span');anonSp.textContent=' Исключить личные данные (имя заменяется, память и история не отправляются)';anonLab.appendChild(anonSp);
+  var selBox=document.createElement('div');
+  var prev=document.createElement('div');prev.className='dgr';prev.style.marginTop='6px';
   var btns=document.createElement('div');btns.className='row';btns.style.marginTop='6px';
-  var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent='Отправить';
+  var modal={answer:'Только ответ',qa:'Вопрос и ответ',deep:'Углублённо'},mBtns={};
+  function render(){
+    var opts={anon:anon};
+    if(mode==='deep'&&!anon){opts.memory=row._selMem||[];opts.history=row._selHist||[]}
+    var pay=buildVerifyPayload(mode,opts);
+    info.textContent='Независимая проверка: получатель — '+providerName(pick)+' ('+providerModel(pick)+'). Режим: '+modal[mode]+'.';
+    prev.textContent='Точно будет отправлено: '+(pay.err||pay.desc)+'.';
+    Object.keys(mBtns).forEach(function(k){mBtns[k].classList.toggle('act',k===mode)});
+    selBox.innerHTML='';
+    if(mode==='deep'&&!anon){
+      var lbl=document.createElement('div');lbl.className='dgr';lbl.textContent='Отметь, что добавить в проверку:';selBox.appendChild(lbl);
+      (S.memory||[]).forEach(function(m,mi){
+        var lab=document.createElement('label');lab.className='dgr';lab.style.display='block';
+        var cb=document.createElement('input');cb.type='checkbox';cb.checked=(row._selMem||[]).indexOf(mi)>=0;
+        cb.addEventListener('change',function(){row._selMem=row._selMem||[];var k=row._selMem.indexOf(mi);if(cb.checked&&k<0)row._selMem.push(mi);if(!cb.checked&&k>=0)row._selMem.splice(k,1);render()});
+        var sp=document.createElement('span');sp.textContent=' '+memText(m).slice(0,90);lab.appendChild(cb);lab.appendChild(sp);selBox.appendChild(lab);
+      });
+      for(var hi=Math.max(0,last.i-4);hi<last.i;hi++){
+        (function(idx){
+          var m=S.chat[idx];if(!m||!String(m.content||'').trim()||m.role==='assistant'&&String(m.content||'').trim()===String(last.m.content||'').trim())return;
+          var lab=document.createElement('label');lab.className='dgr';lab.style.display='block';
+          var cb=document.createElement('input');cb.type='checkbox';cb.checked=(row._selHist||[]).indexOf(idx)>=0;
+          cb.addEventListener('change',function(){row._selHist=row._selHist||[];var k=row._selHist.indexOf(idx);if(cb.checked&&k<0)row._selHist.push(idx);if(!cb.checked&&k>=0)row._selHist.splice(k,1);render()});
+          var sp=document.createElement('span');sp.textContent=' ['+(m.role==='user'?'она':'ассистент')+'] '+String(m.content||'').slice(0,90);lab.appendChild(cb);lab.appendChild(sp);selBox.appendChild(lab);
+        })(hi);
+      }
+    }
+  }
+  Object.keys(modal).forEach(function(k){
+    var b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=modal[k];
+    b.addEventListener('click',function(){mode=k;render()});mBtns[k]=b;modeRow.appendChild(b);
+  });
+  cands.forEach(function(p){
+    var b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=providerName(p)+' ('+providerModel(p)+')';
+    b.addEventListener('click',function(){pick=p;render()});provRow.appendChild(b);
+  });
+  provRow.style.display=cands.length>1?'':'none';
+  anonCb.addEventListener('change',function(){anon=!!anonCb.checked;render()});
+  var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent='Отправить на проверку';
   var no=document.createElement('button');no.type='button';no.className='btn secondary';no.textContent='Отмена';
   no.addEventListener('click',function(){rmBubble(row)});
-  yes.addEventListener('click',function(){rmBubble(row);runVerify(pick,String(last.content||''))});
+  yes.addEventListener('click',function(){
+    var opts={anon:anon};
+    if(mode==='deep'&&!anon){opts.memory=row._selMem||[];opts.history=row._selHist||[]}
+    var pay=buildVerifyPayload(mode,opts);
+    if(pay.err){notice('Нечего отправлять: '+pay.err);return}
+    rmBubble(row);
+    runVerifyPayload(pick,pay.text);
+  });
+  btns.appendChild(yes);btns.appendChild(no);
+  row.appendChild(info);row.appendChild(provRow);row.appendChild(modeRow);row.appendChild(anonLab);row.appendChild(selBox);row.appendChild(prev);row.appendChild(btns);
+  render();
+  $('msgs').appendChild(row);chatBottom();
+}
+// /совет: несколько разрешённых моделей отвечают независимо, потом основная модель анализирует.
+function showCouncilOffer(questionRaw){
+  var question=String(questionRaw||'').trim();
+  if(!question){
+    for(var i=(S.chat||[]).length-1;i>=0;i--){if(S.chat[i].role==='user'&&String(S.chat[i].content||'').trim()){question=String(S.chat[i].content||'');break}}
+  }
+  if(!question){notice('Напиши вопрос после /совет, например: /совет как подготовиться к встрече?');return}
+  var cands=verifyProviders(null);
+  if(cands.length<2){notice('Для /совет нужны минимум две разрешённые модели с ключами: основная и хотя бы один разрешённый резерв в Настройках.');return}
+  var chosen={};cands.forEach(function(p){chosen[p]=(p===S.provider)});
+  var row=document.createElement('div');row.className='bub g note';
+  var info=document.createElement('div');info.textContent='Совет нескольких моделей. Вопрос: «'+question.slice(0,300)+'». Будут опрошены выбранные модели (только вопрос, без памяти и истории), затем основная '+providerName(S.provider)+' сравнит ответы. Отметь модели:';row.appendChild(info);
+  var boxes={};
+  cands.forEach(function(p){
+    var lab=document.createElement('label');lab.className='dgr';lab.style.display='block';
+    var cb=document.createElement('input');cb.type='checkbox';cb.checked=!!chosen[p];
+    cb.addEventListener('change',function(){chosen[p]=!!cb.checked});
+    var sp=document.createElement('span');sp.textContent=' '+providerName(p)+' ('+providerModel(p)+')'+(p===S.provider?' — основная':'');
+    lab.appendChild(cb);lab.appendChild(sp);row.appendChild(lab);boxes[p]=cb;
+  });
+  var btns=document.createElement('div');btns.className='row';btns.style.marginTop='6px';
+  var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent='Запустить совет';
+  var no=document.createElement('button');no.type='button';no.className='btn secondary';no.textContent='Отмена';
+  no.addEventListener('click',function(){rmBubble(row)});
+  yes.addEventListener('click',function(){
+    var picks=cands.filter(function(p){return chosen[p]});
+    if(picks.length<2){notice('Совет: выбери минимум две модели.');return}
+    rmBubble(row);
+    runCouncil(question,picks);
+  });
   btns.appendChild(yes);btns.appendChild(no);row.appendChild(btns);
   $('msgs').appendChild(row);chatBottom();
+}
+async function runCouncil(question,picks){
+  var answers=[];
+  for(var i=0;i<picks.length;i++){
+    var p=picks[i],key=p==='groq'?groqKey():keyFor(p);
+    if(!key)continue;
+    notice('Совет: спрашиваю '+providerName(p)+' ('+providerModel(p)+')…');
+    var msgs=[{role:'system',content:'Ты — независимый эксперт. Ответь на вопрос самостоятельно, кратко и по делу, без обращений к памяти и прошлым сообщениям.'},{role:'user',content:question}];
+    var res=await requestWithRetries(p,key,function(){return providerReqBody(p,msgs,0.3,500)});
+    if(isOk(res)&&answerText(res)){
+      var ans=stripMarkers(answerText(res));answers.push({provider:p,ans:ans});
+      notice('Ответ · '+providerName(p)+' · '+providerModel(p)+':\n'+ans);
+    }else notice('Модель '+providerName(p)+' не ответила: '+errorText(res));
+  }
+  if(!answers.length){notice('Совет: ни одна модель не ответила.');return}
+  var mainP=S.provider,mainKey=mainP==='groq'?groqKey():keyFor(mainP);
+  if(!mainKey){notice('Совет: нет ключа основной модели для анализа.');return}
+  var body='Вопрос:\n'+question+'\n\n'+answers.map(function(r){return 'Ответ модели '+providerName(r.provider)+':\n'+r.ans}).join('\n\n');
+  var sys='Ты — '+charName()+'. Сравни независимые ответы нескольких моделей на вопрос хозяйки, отметь совпадения и расхождения и дай свой итоговый вывод по существу. Не пересказывай всё подряд.';
+  notice('Совет: основная модель '+providerName(mainP)+' анализирует ответы…');
+  var res2=await requestWithRetries(mainP,mainKey,function(){return providerReqBody(mainP,[{role:'system',content:sys},{role:'user',content:body}],0.3,700)});
+  if(isOk(res2)&&answerText(res2))notice('Итог · '+providerName(mainP)+' · '+providerModel(mainP)+':\n'+stripMarkers(answerText(res2)));
+  else notice('Анализ не получился: '+errorText(res2));
 }
 
 var sendQueue=[],pumping=false;
@@ -2991,6 +3547,32 @@ function metaText(mt){
   parts.push('запросов: '+(mt.reqs||1)+' (оценка)');
   return parts.join(' · ');
 }
+var currentTurn=null;
+function abortCurrentTurn(){
+  if(!currentTurn)return;
+  currentTurn.aborted=true;
+  try{if(currentTurn.ctl)currentTurn.ctl.abort()}catch(e){}
+}
+function activeVariant(m){
+  var vs=(m&&Array.isArray(m.variants)&&m.variants.length)?m.variants:null;
+  if(!vs)return {content:String((m&&m.content)||''),meta:(m&&m.meta)||null,index:0,count:0};
+  var i=Math.max(0,Math.min(vs.length-1,typeof m.activeVar==='number'?m.activeVar:vs.length-1));
+  return {content:String(vs[i].content||''),meta:vs[i].meta||null,index:i,count:vs.length};
+}
+function ensureVariants(m){
+  if(!Array.isArray(m.variants)||!m.variants.length){
+    m.variants=[{content:String(m.content||''),meta:m.meta||null,t:m.t||Date.now()}];
+    m.activeVar=0;
+  }
+  return m.variants;
+}
+function switchVariant(m,newIdx){
+  var vs=m.variants;if(!vs||!vs.length)return;
+  newIdx=Math.max(0,Math.min(vs.length-1,newIdx));
+  m.activeVar=newIdx;m.content=String(vs[newIdx].content||'');
+  if(vs[newIdx].meta!==undefined)m.meta=vs[newIdx].meta;
+  save();renderChat();
+}
 function addAssistant(text,spoken,meta,chatId){
   var clean=stripMarkers(text);
   var msg={role:'assistant',content:fixGenderSelf(clean)};
@@ -3003,18 +3585,64 @@ function addAssistant(text,spoken,meta,chatId){
   setTimeout(save,0);
   if(spoken&&S.voiceMode)speakReply(clean);
 }
-async function processOne(m,chatId){
+function addAssistantVariant(m,text,meta,chatId){
+  var clean=fixGenderSelf(stripMarkers(text));
+  var vs=ensureVariants(m);
+  vs.push({content:clean,meta:meta||null,t:Date.now()});
+  m.activeVar=vs.length-1;m.content=clean;if(meta)m.meta=meta;
+  if(!chatId||chatId===S.activeChatId)renderChat();
+  setTimeout(save,0);
+  if(S.voiceMode)speakReply(clean);
+}
+function regenerateMessage(ix){
+  var m=S.chat[ix];if(!m||m.role!=='assistant')return;
+  var prev=-1;for(var i=ix-1;i>=0;i--){if(S.chat[i].role==='user'){prev=i;break}}
+  if(prev<0){notice('Не нашла вопрос перед этим ответом — не могу перегенерировать.');return}
+  ensureVariants(m);
+  processOne(S.chat[prev],S.activeChatId,{target:m,prevIdx:prev});
+}
+async function processOne(m,chatId,regen){
   var w=thinkBubble();
   var snap=makeTurnSnapshot(chatId);
   var chatArr=messagesOf(chatId);
-  var retry=function(){sendQueue.push({m:m,chatId:chatId});pump()};
+  var regenTarget=(regen&&regen.target)||null;
+  var turn={aborted:false,ctl:null,partial:'',liveRow:null,liveEl:null};
+  currentTurn=turn;
+  var stopBtn=$('stop-gen');if(stopBtn)stopBtn.hidden=false;
+  var maxIdx=(regen&&typeof regen.prevIdx==='number')?regen.prevIdx:chatArr.indexOf(m);
+  var retry=function(){
+    if(regenTarget)sendQueue.push({m:regenTarget,chatId:chatId,regen:regen});
+    else sendQueue.push({m:m,chatId:chatId});
+    pump();
+  };
   var tReq={n:0};
   turnReqCounter=tReq;
+  function ensureLive(){
+    if(turn.liveEl)return turn.liveEl;
+    if(turn.liveRow)rmBubble(turn.liveRow);
+    if(w){rmBubble(w);w=null;}
+    var lr=document.createElement('div');lr.className='grow';
+    var lg=document.createElement('div');lg.className='bub g';
+    lr.appendChild(avaNode());lr.appendChild(lg);
+    turn.liveRow=lr;turn.liveEl=lg;
+    $('msgs').appendChild(lr);chatBottom();
+    return lg;
+  }
+  function dropLive(){
+    if(turn.liveRow){rmBubble(turn.liveRow);turn.liveRow=null;turn.liveEl=null;}
+  }
+  var onDelta=function(full){
+    turn.partial=String(full||'');
+    var lg=ensureLive();
+    lg.innerHTML='';renderAssistant(lg,stripMarkers(turn.partial));
+    chatBottom();
+  };
+  var streamOpts={turn:turn,onDelta:onDelta};
   try{
     var provider=snap.provider;
-    var idx=chatArr.indexOf(m);
+    var idx=maxIdx;
     // последние 10 сообщений (5 реплик туда-обратно): больше контекста для умного ответа
-    var hist=chatArr.slice(0,idx>=0?idx+1:chatArr.length).slice(-10);
+    var hist=trimHistory(chatArr.slice(0,idx>=0?idx+1:chatArr.length).slice(-10),14000);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var astroReq=/астролог|гороскоп|натальн|судьб|совместимост|зодиак|планет|асцендент|транзит|предсказани|прогноз|таро|нумеролог|числ|и-цзин|сон(?!я)|сны|снов|сновиден|новогодн/i.test(String(lastUser));
@@ -3034,9 +3662,9 @@ async function processOne(m,chatId){
     // Умный агент: модель может вызвать инструмент (калькулятор, дата, память, история).
     // Делаем до 2 раундов, затем просим финальный ответ без инструментов.
     var toolMsgs=null;
-    var runWithTools=async function(prov,key,budget){
+    var runWithTools=async function(prov,key,budget,streamOpts){
       var b=buildBody(prov);
-      var res=await requestWithRetries(prov,key,function(){return b},budget);
+      var res=await requestWithRetries(prov,key,function(){return b},budget,streamOpts);
       if(!isOk(res)||!res.j)return res;
       var msg=res.j.choices&&res.j.choices[0]&&res.j.choices[0].message;
       if(!msg||!msg.tool_calls||!msg.tool_calls.length)return res;
@@ -3071,9 +3699,14 @@ async function processOne(m,chatId){
     }
     var budget={extra:0};
     var tried=[],lastRes=null,lastProv=candidates[0];
-    var gotRaw='',winProv=null,winKey=null,winMeta=null,lastReason='',prevProv=null;
+    var gotRaw='',winProv=null,winKey=null,winMeta=null,prevProv=null,lastRetryAfter=0;
+    var cd0=S.reserveCooldown;
+    var cdActive=!!(cd0&&cd0.until&&cd0.until>Date.now()&&cd0.provider===snap.provider);
+    var lastReason=cdActive?'резерв на время паузы основного (Retry-After)':'';
     for(var ci=0;ci<candidates.length;ci++){
       var prov=candidates[ci];
+      // Если основной на паузе после 429, не долбим его повторно до окончания Retry-After.
+      if(cdActive&&prov===snap.provider&&ci>0){lastReason='основной на паузе после лимита';break;}
       var key=prov==='groq'?groqKey():keyFor(prov);
       if(!key){
         if(ci===0){
@@ -3086,18 +3719,35 @@ async function processOne(m,chatId){
         continue;
       }
       if(ci>0){
-        // Резерв разрешён только в авторежиме и не больше одной дополнительной попытки на ход.
-        if(!snap.autoMode||budget.extra>=1)break;
+        // Резерв разрешён только переключателем автоперехода и не больше одной дополнительной попытки на ход.
+        if(!snap.autoFallback||budget.extra>=1)break;
         budget.extra++;
       }
       tried.push(providerName(prov));
-      // Умный агент: вызов с инструментами (без стриминга, чтобы получить tool_calls).
-      var res=await runWithTools(prov,key,budget);
+      // Умный агент: потоковый вызов с инструментами; генерацию можно остановить.
+      var res=await runWithTools(prov,key,budget,streamOpts);
+      if(turn.aborted){
+        if(turn.partial.trim()){gotRaw=turn.partial;winProv=prov;winKey=key;winMeta={provider:prov,model:providerModel(prov),switchFrom:null,switchReason:null,reqs:tReq.n||1,stopped:true};}
+        break;
+      }
+      if(res&&res.net&&turn.partial.trim()){
+        gotRaw=turn.partial;winProv=prov;winKey=key;winMeta={provider:prov,model:providerModel(prov),switchFrom:null,switchReason:null,reqs:tReq.n||1,stopped:true};
+        lastReason='обрыв потока';break;
+      }
       if(isOk(res)&& (answerText(res)||hasToolCalls(res))){
         var rawAns=answerText(res);
         if(!rawAns)rawAns=extractAnswer(res);
         gotRaw=rawAns;winProv=prov;winKey=key;
-        winMeta={provider:prov,model:providerModel(prov),switchFrom:prevProv||null,switchReason:prevProv?(lastReason||'сбой'):null,reqs:tReq.n||1};
+        var switched=(prov!==snap.provider);
+        winMeta={provider:prov,model:providerModel(prov),switchFrom:switched?snap.provider:null,switchReason:switched?(lastReason||(cdActive?'резерв по Retry-After':'резерв')):null,reqs:tReq.n||1};
+        // Автовозврат без проверочных запросов: пока идёт пауза — резерв, после её конца следующий ход снова начнётся с основного.
+        if(!switched){
+          if(S.reserveCooldown&&S.reserveCooldown.provider===snap.provider)S.reserveCooldown=null;
+        }else{
+          var keepUntil=!!(cdActive&&winProv===cd0.reserve);
+          S.reserveCooldown={provider:snap.provider,reserve:prov,until:keepUntil?cd0.until:(Date.now()+(lastRetryAfter?lastRetryAfter*1000:60000)),reason:lastReason||'сбой',t:Date.now()};
+        }
+        setTimeout(save,0);
         break;
       }
       lastRes=res;lastProv=prov;
@@ -3107,13 +3757,15 @@ async function processOne(m,chatId){
       }
       var ra=retryAfterSeconds(res);
       if(isRateLimit(res)){
+        if(ra)lastRetryAfter=ra;
         lastReason='лимит запросов 429'+(ra?(' · Retry-After '+ra+' с'):'');
-        if(snap.autoMode&&ci<candidates.length-1&&budget.extra<1){prevProv=prov;continue}
+        S.reserveCooldown={provider:snap.provider,reserve:null,until:Date.now()+(ra?ra*1000:60000),reason:'лимит запросов 429',t:Date.now()};
+        if(snap.autoFallback&&ci<candidates.length-1&&budget.extra<1){prevProv=prov;continue}
         break;
       }
       if(canRetryOnce(res)){
         lastReason=res.net?'сбой сети':'ошибка сервера '+statusOf(res);
-        if(snap.autoMode&&ci<candidates.length-1&&budget.extra<1){prevProv=prov;continue}
+        if(snap.autoFallback&&ci<candidates.length-1&&budget.extra<1){prevProv=prov;continue}
       }
       break;
     }
@@ -3123,7 +3775,7 @@ async function processOne(m,chatId){
       if(lastAsst&&isRepeatText(gotRaw,lastAsst.content)){
         noRepeatNote='СТОП-ПОВТОР: ты уже писала почти это же. Не повторяй прошлый ответ и не задавай тот же вопрос. Ответь заново, иначе и короче, по смыслу её последней реплики.';
         try{
-          var resR=await runWithTools(winProv,winKey,budget);
+          var resR=await runWithTools(winProv,winKey,budget,streamOpts);
           var ansR=resR&&isOk(resR)?(answerText(resR)||''):'';
           if(ansR&&!isRepeatText(ansR,lastAsst.content))gotRaw=ansR;
         }catch(e){}
@@ -3132,20 +3784,25 @@ async function processOne(m,chatId){
     }
     if(gotRaw){
       if(winMeta)winMeta.reqs=tReq.n||1;
-      rmBubble(w);w=null;
-      var splitParts=String(gotRaw).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
-      if(splitParts.length>1){
-        for(var spi=0;spi<splitParts.length;spi++){
-          if(spi>0){var tw=thinkBubble();await wait(400);rmBubble(tw)}
-          addAssistant(stripMarkers(splitParts[spi]),spi===splitParts.length-1,winMeta,chatId);
-        }
+      dropLive();rmBubble(w);w=null;
+      if(regenTarget){
+        addAssistantVariant(regenTarget,stripMarkers(gotRaw),winMeta,chatId);
       }else{
-        addAssistant(stripMarkers(gotRaw),true,winMeta,chatId);
+        var splitParts=String(gotRaw).split(/\n?<<<MSG>>>\n?|\n?<NEXT>\n?/).map(function(s){return s.trim()}).filter(Boolean).slice(0,5);
+        if(splitParts.length>1){
+          for(var spi=0;spi<splitParts.length;spi++){
+            if(spi>0){var tw=thinkBubble();await wait(400);rmBubble(tw)}
+            addAssistant(stripMarkers(splitParts[spi]),spi===splitParts.length-1,winMeta,chatId);
+          }
+        }else{
+          addAssistant(stripMarkers(gotRaw),true,winMeta,chatId);
+        }
+        if(typeof setTimeout==='function')setTimeout(function(){extractAutoMemory(lastUser,gotRaw)},700);
       }
-      if(typeof setTimeout==='function')setTimeout(function(){extractAutoMemory(lastUser,gotRaw)},700);
       return;
     }
-    rmBubble(w);w=null;
+    dropLive();rmBubble(w);w=null;
+    if(turn.aborted){notice('Генерация остановлена.');return;}
     logFail(lastRes,lastProv);
     var allowRetry=true,errText='Не ответила, попробуй ещё раз',detail='';
     if(lastRes&&isAuthError(lastRes)){
@@ -3166,6 +3823,8 @@ async function processOne(m,chatId){
     failBubble('Не ответила, попробуй ещё раз',retry,'Ошибка клиента: '+String(e&&e.message||e));
   }finally{
     if(turnReqCounter===tReq)turnReqCounter=null;
+    if(stopBtn)stopBtn.hidden=true;
+    if(currentTurn===turn)currentTurn=null;
   }
 }
 async function pump(){
@@ -3174,7 +3833,7 @@ async function pump(){
   try{
     while(sendQueue.length){
       var item=sendQueue.shift();
-      await processOne(item.m,item.chatId);
+      await processOne(item.m,item.chatId,item.regen);
     }
   }finally{pumping=false}
 }
@@ -3247,6 +3906,7 @@ async function sendMsg(){
   try{
   var v=$('inp').value.trim();
   if(!v&&!pendingImg)return;
+  if(!pendingImg&&/^\/совет(\s|$)/i.test(v)){$('inp').value='';autoGrow();showCouncilOffer(v.replace(/^\/совет\s*/i,''));return}
   if(!pendingImg&&/^\/(проверк[аи]?|check)$/i.test(v)){$('inp').value='';autoGrow();showVerifyOffer();return}
   if(S.voiceMode){speechCancel();unlockSpeech();}
   var ocrText='';
@@ -3287,6 +3947,7 @@ async function sendMsg(){
   }catch(e){try{alert('Ошибка отправки: '+ (e&&e.message?e.message:e))}catch(_){}}
 }
 $('send').addEventListener('click',function(){if(S.voiceMode)unlockSpeech();sendMsg()});
+if($('stop-gen'))$('stop-gen').addEventListener('click',abortCurrentTurn);
 function autoGrow(){var i=$('inp');if(!i)return;i.style.height='auto';i.style.height=Math.min(i.scrollHeight,120)+'px'}
 $('inp').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(S.voiceMode)unlockSpeech();sendMsg()}});
 $('inp').addEventListener('input',autoGrow);
@@ -3568,7 +4229,8 @@ micEl.addEventListener('contextmenu',function(e){e.preventDefault()});
 // если уже входила — не спрашивать пароль заново
 try{applyCharName(load().charName)}catch(e){}
 try{
-  if(localStorage.getItem('gtr_logged')==='1'){
+  if(TEST_MODE){try{document.title='ШО? — тестовый режим';var _vb=$('ver-badge');if(_vb)_vb.textContent=promptVersion()+' тест'}catch(e){}}
+  if(localStorage.getItem(LOGGED_KEY)==='1'){
     $('login').hidden=true;$('app').hidden=false;renderAll();setTimeout(maybeMorningMessage,1200);
     setTimeout(runInitiative,15000);
   }

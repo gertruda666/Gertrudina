@@ -8,15 +8,17 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/<script>\s*\(function\(\)\{([\s\S]*?)\}\)\(\);\s*<\/script>\s*<\/body>/);
 if (!m) { console.error('inline script not found'); process.exit(1); }
-let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById};\n})();';
+let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById,currentStateObj:currentStateObj,recordStateChange:recordStateChange,stateBlock:stateBlock,compactStateLine:compactStateLine,memText:memText,memKind:memKind,findDuplicateMemory:findDuplicateMemory,renderMem:renderMem,buildVerifyPayload:buildVerifyPayload,showCouncilOffer:showCouncilOffer,runCouncil:runCouncil,verifyProviders:verifyProviders,ensureVariants:ensureVariants,activeVariant:activeVariant,switchVariant:switchVariant,regenerateMessage:regenerateMessage,abortCurrentTurn:abortCurrentTurn,trimHistory:trimHistory,relevantMemory:relevantMemory,keyFor:keyFor,sessionKeys:sessionKeys,addAssistantVariant:addAssistantVariant,getCurrentTurn:function(){return currentTurn}};\n})();';
 
 function El(tag) {
   const h = {};
   return {
     tagName: (tag || 'DIV').toUpperCase(),
     children: [], parentNode: null, style: {}, dataset: {}, attributes: {},
-    value: '', textContent: '', innerHTML: '', hidden: false, checked: false,
+    value: '', textContent: '', hidden: false, checked: false,
     files: null, src: '', className: '', id: '', title: '',
+    get innerHTML() { return this._ih || ''; },
+    set innerHTML(v) { this._ih = String(v); this.children = []; },
     scrollTop: 0, scrollHeight: 0, offsetWidth: 0, offsetHeight: 0, disabled: false,
     classList: { _s: new Set(), add(c){this._s.add(c)}, remove(c){this._s.delete(c)}, toggle(c,on){ if(on===undefined){this._s.has(c)?this._s.delete(c):this._s.add(c)} else if(on){this._s.add(c)} else {this._s.delete(c)} }, contains(c){return this._s.has(c)} },
     _h: h,
@@ -68,8 +70,19 @@ function fakeFetch(url, opts) {
   const body = opts && opts.body ? JSON.parse(opts.body) : null;
   const provider = opts && opts.headers ? opts.headers['x-provider'] : '';
   net.calls.push({ url, provider, body });
-  const res = net.handler ? net.handler(provider, body, net.calls.length) : null;
+  const res = net.handler ? net.handler(provider, body, net.calls.length, opts) : null;
   return Promise.resolve(res || mkRes(200, okBody('Ответ модели')));
+}
+function findAll(el, pred){ let out = []; (function walk(n){ if(!n) return; if(pred(n)) out.push(n); (n.children || []).forEach(walk); })(el); return out; }
+function mkSSE(parts, opts, hang){
+  const enc = new TextEncoder(); let idx = 0; let rejectPending = null;
+  function abortErr(){ const e = new Error('aborted'); e.name = 'AbortError'; return e; }
+  if (opts && opts.signal) opts.signal.addEventListener('abort', () => { if (rejectPending) { const r = rejectPending; rejectPending = null; r(abortErr()); } });
+  return { ok: true, status: 200, headers: { get(h){ return h === 'content-type' ? 'text/event-stream' : null; } }, body: { getReader(){ return { read(){
+    if (idx < parts.length) { const s = 'data: ' + JSON.stringify({ choices: [{ delta: { content: parts[idx++] } }] }) + '\n\n'; return Promise.resolve({ done: false, value: enc.encode(s) }); }
+    if (hang) { return new Promise((_, rej) => { rejectPending = rej; if (opts && opts.signal && opts.signal.aborted) rej(abortErr()); }); }
+    return Promise.resolve({ done: true });
+  } }; } } };
 }
 function mkRes(status, body, headers) {
   return {
@@ -289,6 +302,7 @@ function lastErrBubble() {
   {
     const s = baseState();
     s.autoFallback = true;
+    s.reserveAllowed.cf = true;
     s.keys.cf = 'cf_fake_key';
     s.cfAccount = 'fakeaccountid';
     s.mode = 'warm';
@@ -304,11 +318,15 @@ function lastErrBubble() {
     check('Авторезерв: во втором запросе тот же снимок настроек', /Активный режим: Тёплый/.test(sysOf(net.calls[1])) && /Настроение: Ржем/.test(sysOf(net.calls[1])));
 
     s.provider = 'cf';
+    s.autoSelect = true;
+    s.reserveAllowed.groq = true;
     const snap = T.makeTurnSnapshot('chat1');
     const plan = T.planCandidates(snap, 'что на фото?', true);
     check('Автовыбор: для картинки только модель со зрением', plan.list.length === 1 && plan.list[0] === 'groq', JSON.stringify(plan));
-    const plan2 = T.planCandidates(snap, 'привет', false);
-    check('Автовыбор: текущий провайдер первым для обычного диалога', plan2.list[0] === 'cf', JSON.stringify(plan2));
+    s.autoSelect = false;
+    const snap2 = T.makeTurnSnapshot('chat1');
+    const plan2 = T.planCandidates(snap2, 'привет', false);
+    check('Без автовыбора под задачу обычный диалог идёт к основному', plan2.list[0] === 'cf', JSON.stringify(plan2));
   }
 
   // ---------- 10. Ручной режим не переключается ----------
@@ -366,20 +384,21 @@ function lastErrBubble() {
     check('Импорт UI: показан предпросмотр', ids['backup-confirm'].hidden === false && /Версия файла: 2/.test(ids['backup-confirm-text'].textContent));
     try { ids['backup-yes']._h.click[0](); } catch (e) { console.log('renderAll после импорта:', String(e && e.message || e)); }
     const after = T.load();
-    check('Импорт UI: данные применены, дубли убраны', after.memory.length === 2 && after.memory[0] === 'новая память' && after.mode === 'business' && after.mood === 'Ржем', JSON.stringify(after.memory));
+    check('Импорт UI: данные применены, дубли сохранены без автоудаления', after.memory.length === 3 && after.memory[0] === 'новая память' && after.mode === 'business' && after.mood === 'Ржем', JSON.stringify(after.memory));
     check('Импорт UI: текущие ключи сохранены', after.keys.groq === 'gsk_current_key' && after.keys.cf === 'cf_current_key' && after.apiKey === 'gsk_current_key', JSON.stringify(after.keys));
   }
 
   // ---------- 12. Независимая проверка ----------
   {
     const s = baseState();
-    s.keys.cf = 'cf_fake_key'; s.cfAccount = 'fakeaccountid';
+    s.keys.cf = 'cf_fake_key'; s.cfAccount = 'fakeaccountid'; s.reserveAllowed.cf = true;
     s.chats[0].messages.push({ role: 'assistant', content: 'Ответ с возможной ошибкой', meta: { provider: 'groq', model: 'openai/gpt-oss-120b', reqs: 1 } });
     net.calls = [];
     net.handler = () => mkRes(200, okBody('Ошибок не вижу'));
     T.showVerifyOffer();
     const offer = ids['msgs'].children[ids['msgs'].children.length - 1];
-    check('Проверка: предложение показывает, что и куда отправить', /Независимая проверка/.test(offer.children[0].textContent) && /без памяти, истории и имени/.test(offer.children[0].textContent) && /Cloudflare/.test(offer.children[0].textContent), offer.children[0].textContent);
+    const offerText = findAll(offer, x => x.textContent).map(x => x.textContent).join(' ');
+    check('Проверка: предложение показывает получателя, режимы и состав', /Независимая проверка/.test(offerText) && /Cloudflare/.test(offerText) && /Только ответ/.test(offerText) && /Вопрос и ответ/.test(offerText) && /Углублённо/.test(offerText) && /Точно будет отправлено/.test(offerText), offerText);
     await T.runVerify('cf', 'Ответ с возможной ошибкой');
     const result = ids['msgs'].children[ids['msgs'].children.length - 1];
     check('Проверка: запрос ушёл только с текстом ответа', net.calls.length === 1 && net.calls[0].provider === 'cf' && JSON.stringify(net.calls[0].body.messages).indexOf('дочь Есения') < 0 && JSON.stringify(net.calls[0].body.messages).indexOf('Ответ с возможной ошибкой') >= 0);
@@ -437,6 +456,213 @@ function lastErrBubble() {
     await T.processOne(m, 'chat1');
     const sp = sysOf(net.calls[0]);
     check('Повтор: новый запрос использует новый режим и настроение', /Активный режим: Тёплый/.test(sp) && /Настроение: Ржем/.test(sp) && !/Активный режим: Обычный/.test(sp));
+  }
+
+  // ---------- 17. Состояние: история изменений, предыдущее состояние, компактность ----------
+  {
+    const s = baseState();
+    const before = T.currentStateObj();
+    s.mode = 'business'; s.mood = 'Хреново';
+    T.recordStateChange('кнопка «Режим общения»', before);
+    check('Состояние: запись об изменении создана', s.stateLog.length === 1 && s.stateLog[0].src === "кнопка «Режим общения»" && typeof s.stateLog[0].t === 'number', JSON.stringify(s.stateLog));
+    const ch = s.stateLog[0].changes || [];
+    const cm = ch.find(x => x.k === 'mode'), cmood = ch.find(x => x.k === 'mood');
+    check('Состояние: старые и новые значения режима/настроения', cm && cm.from === 'normal' && cm.to === 'business' && cmood && cmood.from === null && cmood.to === 'Хреново', JSON.stringify(ch));
+    check('Состояние: предыдущее состояние сохранено', s.lastState && s.lastState.mode === 'normal' && s.lastState.mood === null);
+    let b2 = T.currentStateObj(); s.personality.humor = 40; T.recordStateChange('ползунок «Юмор»', b2);
+    b2 = T.currentStateObj(); s.personality.humor = 30; T.recordStateChange('ползунок «Юмор»', b2);
+    const top = s.stateLog[0];
+    check('Состояние: быстрые движения ползунка объединены', s.stateLog.length === 2 && top.changes.length === 1 && top.changes[0].k === 'humor' && top.changes[0].to === 30, JSON.stringify(top));
+    const snap = T.makeTurnSnapshot('chat1');
+    const blk = T.stateBlock(snap);
+    check('Промпт: компактный снимок, предыдущее состояние и изменения', /СОСТОЯНИЕ \(компактный снимок\)/.test(blk) && /Предыдущее состояние/.test(blk) && /режим Обычный→Деловой/.test(blk) && /настроение нет→Хреново/.test(blk) && /ползунок «Юмор»/.test(blk) && /не угадывай/.test(blk), blk.slice(0, 400));
+    check('Промпт: ползунки одной строкой (без 22 отдельных строк)', (blk.split('\n').filter(Boolean)[0].match(/ползунки:/g) || []).length === 1 && !/НАСТРОЙКИ ХАРАКТЕРА/.test(T.sysPrompt(snap)));
+    const sys = T.sysPrompt(snap);
+    check('Промпт: размер системного промпта разумный (< 8000 знаков)', sys.length < 8000, sys.length);
+    // снимок уходит в запрос и не попадает в историю
+    const chat = s.chats[0];
+    const m = addMsg(chat, 'user', 'Какие настройки я меняла?');
+    net.calls = []; net.handler = () => mkRes(200, okBody('Ты меняла режим на Деловой.'));
+    await T.processOne(m, 'chat1');
+    const sp = sysOf(net.calls[0]);
+    check('Промпт: состояние ушло в запрос, история чистая', /режим Обычный→Деловой/.test(sp) && /Предыдущее состояние/.test(sp) && !chat.messages.some(x => x.role === 'system'));
+  }
+
+  // ---------- 18. Два переключателя и автовозврат без проверочных запросов ----------
+  {
+    const s = baseState();
+    s.provider = 'groq'; s.keys.cf = 'cf_fake'; s.cfAccount = 'acc';
+    s.autoFallback = true; s.autoSelect = false; s.reserveAllowed = { groq: false, cf: true, zai: false, giga: false, custom: false };
+    const chat = s.chats[0];
+    let m = addMsg(chat, 'user', 'привет');
+    net.calls = [];
+    net.handler = (prov) => prov === 'groq' ? mkRes(429, { error: 'limit' }, { 'Retry-After': '60' }) : mkRes(200, okBody('Ответ Cloudflare'));
+    await T.processOne(m, 'chat1');
+    check('Резерв: Groq 429 → разрешённый Cloudflare, 2 запроса', net.calls.length === 2 && net.calls[0].provider === 'groq' && net.calls[1].provider === 'cf', net.calls.map(c => c.provider).join(','));
+    check('Резерв: пауза по Retry-After записана', s.reserveCooldown && s.reserveCooldown.reserve === 'cf' && s.reserveCooldown.until > Date.now() + 50000, JSON.stringify(s.reserveCooldown));
+    net.calls = []; net.handler = () => mkRes(200, okBody('Ещё ответ'));
+    m = addMsg(chat, 'user', 'ещё вопрос');
+    await T.processOne(m, 'chat1');
+    check('Резерв: во время паузы Groq не дёргаем, идём в резерв', net.calls.length === 1 && net.calls[0].provider === 'cf', net.calls.map(c => c.provider).join(','));
+    const asst2 = chat.messages[chat.messages.length - 1];
+    check('Резерв: в ответе видна причина переключения', asst2.meta && asst2.meta.provider === 'cf' && asst2.meta.switchFrom === 'groq' && /Retry-After|паузы/.test(asst2.meta.switchReason || ''), JSON.stringify(asst2.meta));
+    s.reserveCooldown.until = Date.now() - 1000;
+    const plan = T.planCandidates(T.makeTurnSnapshot('chat1'), 'привет', false);
+    check('Автовозврат: после паузы основной снова первый, без проверочных запросов', plan.list[0] === 'groq' && net.calls.length === 1, JSON.stringify(plan.list));
+    // резерв не разрешён — не используется
+    const s2 = baseState(); s2.autoFallback = true; s2.autoSelect = false; s2.keys.cf = 'cf_fake'; s2.cfAccount = 'acc';
+    const chat2 = s2.chats[0]; const m2 = addMsg(chat2, 'user', 'привет');
+    net.calls = []; net.handler = () => mkRes(429, { error: 'limit' }, { 'Retry-After': '5' });
+    await T.processOne(m2, 'chat1');
+    check('Резерв не разрешён владельцем — переключения нет', net.calls.length === 1 && net.calls[0].provider === 'groq', net.calls.map(c => c.provider).join(','));
+    // автовыбор под задачу не даёт права на резерв при сбое
+    const s3 = baseState(); s3.autoFallback = false; s3.autoSelect = true; s3.keys.cf = 'cf_fake'; s3.cfAccount = 'acc'; s3.reserveAllowed.cf = true;
+    const chat3 = s3.chats[0]; const m3 = addMsg(chat3, 'user', 'привет');
+    net.calls = []; net.handler = (prov) => prov === 'groq' ? mkRes(429, { error: 'limit' }, { 'Retry-After': '5' }) : mkRes(200, okBody('cf'));
+    await T.processOne(m3, 'chat1');
+    check('Автовыбор под задачу без резервного переключателя: при 429 остаёмся на Groq', net.calls.length === 1 && net.calls[0].provider === 'groq', net.calls.map(c => c.provider).join(','));
+  }
+
+  // ---------- 19. Временный ключ на сессию ----------
+  {
+    const s = baseState();
+    s.keys.groq = ''; s.apiKey = ''; s.provider = 'groq';
+    delete T.sessionKeys.groq;
+    if (!ids['key-session']) ids['key-session'] = El('input');
+    if (!ids['key-in']) ids['key-in'] = El('input');
+    ids['key-in'].value = 'gsk_temp_session_only'; ids['key-session'].checked = true;
+    ids['key-save']._h.click[0]();
+    check('Временный ключ: работает в этой вкладке', T.keyFor('groq') === 'gsk_temp_session_only' && T.sessionKeys.groq === 'gsk_temp_session_only');
+    check('Временный ключ: не попал в S и localStorage', s.keys.groq === '' && s.apiKey === '' && String(store.getItem('gtr_v2')).indexOf('gsk_temp_session_only') < 0);
+    ids['key-session'].checked = false; ids['key-in'].value = 'gsk_perm_fake';
+    ids['key-save']._h.click[0]();
+    check('Постоянный ключ заменяет временный', T.keyFor('groq') === 'gsk_perm_fake' && s.keys.groq === 'gsk_perm_fake' && !T.sessionKeys.groq);
+  }
+
+  // ---------- 20. Память: без удаления по длине, закрепление, дубли, корзина ----------
+  {
+    store._d = {};
+    store.setItem('gtr_v2', JSON.stringify({ memory: ['ок', 'коротко', 'дача', 'старый факт без изменений'], chat: [], chats: [] }));
+    const loaded = T.load();
+    check('Память: при загрузке ничего не удалено и не переписано', loaded.memory.length === 4 && loaded.memory[0] === 'ок' && loaded.memory[2] === 'дача' && loaded.memory[3] === 'старый факт без изменений', JSON.stringify(loaded.memory));
+    const s = baseState(); s.memory = ['дача', 'люблю кофе']; T.setS(s);
+    if (!ids['mem-note']) ids['mem-note'] = El('div');
+    if (!ids['mem-in']) ids['mem-in'] = El('input');
+    if (!ids['mem-kind']) ids['mem-kind'] = El('select');
+    if (!ids['mem-add']) ids['mem-add'] = El('button');
+    ids['mem-note'].textContent = '';
+    const memList = () => ids['mem-list'].children;
+    ids['mem-in'].value = 'Дача'; ids['mem-kind'].value = 'fact';
+    ids['mem-add']._h.click[0]();
+    check('Память: дубликат не добавлен, показано сообщение', s.memory.length === 2 && /уже есть/.test(ids['mem-note'].textContent), ids['mem-note'].textContent);
+    ids['mem-in'].value = 'наверное, она устала'; ids['mem-kind'].value = 'assumption';
+    ids['mem-add']._h.click[0]();
+    check('Память: новая запись — объект с типом «предположение»', s.memory.length === 3 && s.memory[0].text === 'наверное, она устала' && s.memory[0].kind === 'assumption', JSON.stringify(s.memory[0]));
+    let li = memList()[0];
+    let pin = li.children.find(x => x.className === 'mem-pin');
+    pin._h.click[0]();
+    check('Память: закрепление работает', s.memory[0].pinned === true);
+    li = memList()[0];
+    let x = li.children.find(b => b.className === 'x');
+    x._h.click[0]();
+    check('Память: удаление требует подтверждения (первый клик)', s.memory.length === 3 && s.memoryTrash.length === 0);
+    const x2 = li.children.find(b => b.className === 'x');
+    x2._h.click[0]();
+    check('Память: второе нажатие — запись в корзине', s.memory.length === 2 && s.memoryTrash.length === 1 && s.memoryTrash[0].text === 'наверное, она устала' && s.memoryTrash[0].pinned === true, JSON.stringify(s.memoryTrash));
+    const restoreBtn = findAll(ids['mem-trash-box'], el => el.tagName === 'BUTTON' && el.textContent === 'Вернуть')[0];
+    check('Память: в корзине есть кнопка «Вернуть»', !!restoreBtn);
+    if (restoreBtn) restoreBtn._h.click[0]();
+    check('Память: запись восстановлена с закреплением', s.memory.length === 3 && s.memory[0].text === 'наверное, она устала' && s.memory[0].pinned === true && s.memoryTrash.length === 0, JSON.stringify(s.memory[0]));
+  }
+
+  // ---------- 21. /проверка: три режима, состав, исключение личных данных ----------
+  {
+    const s = baseState(); s.name = 'Света'; s.memory = ['дача', 'анемия'];
+    const chat = s.chats[0];
+    addMsg(chat, 'user', 'Света спрашивает про дачу');
+    addMsg(chat, 'assistant', 'Ответ Светы про дачу и анемию', { meta: { provider: 'groq', model: 'openai/gpt-oss-120b', reqs: 1 } });
+    const pa = T.buildVerifyPayload('answer', {});
+    check('Проверка/ответ: только ответ', /ответ \(\d+ знаков\)/.test(pa.desc) && !/вопрос/.test(pa.desc) && !/память/.test(pa.desc) && pa.text.indexOf('Ответ Светы') >= 0);
+    const pq = T.buildVerifyPayload('qa', {});
+    check('Проверка/вопрос+ответ: состав из двух частей', /ответ/.test(pq.desc) && /вопрос/.test(pq.desc) && pq.text.indexOf('Света спрашивает про дачу') >= 0);
+    const pd = T.buildVerifyPayload('deep', { memory: [1], history: [0] });
+    check('Проверка/углублённо: выбранные память и история', /память: 1 записей/.test(pd.desc) && /история: 1 сообщений/.test(pd.desc) && pd.text.indexOf('анемия') >= 0 && pd.text.indexOf('Света спрашивает про дачу') >= 0);
+    const pan = T.buildVerifyPayload('deep', { memory: [0, 1], history: [0], anon: true });
+    check('Проверка: исключение личных данных работает', /личные данные исключены/.test(pan.desc) && pan.text.indexOf('анемия') < 0 && pan.text.indexOf('дача') < 0 && pan.text.indexOf('Света') < 0 && pan.text.indexOf('Пользователь') >= 0, pan.text.slice(0, 200));
+    // предложение не отправляет запрос до подтверждения
+    s.keys.cf = 'cf_fake'; s.cfAccount = 'acc'; s.reserveAllowed.cf = true;
+    net.calls = []; T.showVerifyOffer();
+    check('Проверка: до подтверждения запросов нет', net.calls.length === 0);
+  }
+
+  // ---------- 22. /совет: согласие и независимые ответы ----------
+  {
+    const s = baseState(); s.keys.cf = 'cf_fake'; s.cfAccount = 'acc'; s.reserveAllowed.cf = true;
+    addMsg(s.chats[0], 'user', 'Как подготовиться к встрече?');
+    net.calls = [];
+    T.showCouncilOffer('');
+    const offer = ids['msgs'].children[ids['msgs'].children.length - 1];
+    const offerText = findAll(offer, x => x.textContent).map(x => x.textContent).join(' ');
+    check('Совет: предложение без запросов до согласия', net.calls.length === 0 && /Совет нескольких моделей/.test(offerText) && /Groq/.test(offerText) && /Cloudflare/.test(offerText), offerText.slice(0, 200));
+    let n = 0;
+    net.handler = (prov) => mkRes(200, okBody('Совет от ' + prov + ' №' + (++n)));
+    await T.runCouncil('Как подготовиться к встрече?', ['groq', 'cf']);
+    check('Совет: ответы двух моделей и анализ основной (3 запроса)', net.calls.length === 3 && net.calls[0].provider === 'groq' && net.calls[1].provider === 'cf' && net.calls[2].provider === 'groq', net.calls.map(c => c.provider).join(','));
+    check('Совет: в запросы не уходит память', net.calls.every(c => JSON.stringify(c.body.messages).indexOf('дочь Есения') < 0));
+    const lastNotice = ids['msgs'].children[ids['msgs'].children.length - 1];
+    check('Совет: показан итог основной модели', /Итог · Groq/.test(lastNotice.textContent || ''), lastNotice.textContent);
+  }
+
+  // ---------- 23. Поток, остановка, варианты ответа ----------
+  {
+    const s = baseState();
+    const chat = s.chats[0];
+    let m = addMsg(chat, 'user', 'Расскажи потоком');
+    net.calls = [];
+    net.handler = (prov, body, n, opts) => mkSSE(['Привет', '! Это ', 'поток'], opts, false);
+    await T.processOne(m, 'chat1');
+    const asst = chat.messages[chat.messages.length - 1];
+    check('Поток: SSE собран в ответ', net.calls[0].body.stream === true && asst.role === 'assistant' && asst.content === 'Привет! Это поток', JSON.stringify(asst.content));
+    check('Поток: ответ один, счётчик 1', chat.messages.filter(x => x.role === 'assistant').length === 1 && asst.meta && asst.meta.reqs === 1);
+
+    const s2 = baseState(); const chat2 = s2.chats[0];
+    m = addMsg(chat2, 'user', 'Останови меня');
+    net.calls = [];
+    net.handler = (prov, body, n, opts) => mkSSE(['Начало ответа'], opts, true);
+    const p = T.processOne(m, 'chat1');
+    for (let i = 0; i < 40; i++) { await flush(10); const ct = T.getCurrentTurn(); if (ct && ct.partial) break; }
+    T.abortCurrentTurn();
+    await p;
+    const asst2 = chat2.messages[chat2.messages.length - 1];
+    check('Остановка: частичный ответ сохранён с пометкой stopped', asst2.role === 'assistant' && asst2.content === 'Начало ответа' && asst2.meta && asst2.meta.stopped === true, JSON.stringify(asst2));
+    check('Остановка: без повторных запросов', net.calls.length === 1, net.calls.length);
+
+    const s3 = baseState(); const chat3 = s3.chats[0];
+    addMsg(chat3, 'user', 'Вопрос для вариантов');
+    addMsg(chat3, 'assistant', 'Старый ответ', { meta: { provider: 'groq', model: 'openai/gpt-oss-120b', reqs: 1 } });
+    s3.mode = 'warm';
+    net.calls = []; net.handler = () => mkRes(200, okBody('Новый ответ'));
+    T.regenerateMessage(1);
+    for (let i = 0; i < 50; i++) { await flush(10); if (chat3.messages[1].variants && chat3.messages[1].variants.length === 2) break; }
+    const msg = chat3.messages[1];
+    check('Заново: старый вариант сохранён, новый активен', msg.variants && msg.variants.length === 2 && msg.variants[0].content === 'Старый ответ' && msg.variants[1].content === 'Новый ответ' && msg.content === 'Новый ответ', JSON.stringify(msg.variants));
+    check('Заново: взят новый снимок настроек (Тёплый)', /Активный режим: Тёплый/.test(sysOf(net.calls[0])));
+    T.switchVariant(msg, 0);
+    check('Варианты: переключение возвращает старый ответ', msg.content === 'Старый ответ' && msg.activeVar === 0);
+  }
+
+  // ---------- 24. Экономия контекста и выборочная память ----------
+  {
+    const s = baseState(); s.memory = ['дача', 'анемия', 'люблю кофе', 'машина Тигуан'];
+    T.setS(s);
+    const rel = T.relevantMemory('что там с анемией?');
+    check('Память: релевантное воспоминание первым', rel.length > 0 && rel[0] === 'анемия' && rel.length <= 7, JSON.stringify(rel));
+    const big = []; for (let i = 0; i < 6; i++) big.push({ role: i % 2 ? 'assistant' : 'user', content: 'ю'.repeat(5000) + i });
+    const tr = T.trimHistory(big, 14000);
+    check('История: в запрос идёт урезанный хвост, оригинал не меняется', tr.length < big.length && big.length === 6 && tr[tr.length - 1].content.indexOf('5') >= 0, tr.length + '/' + big.length);
+    const snap = T.makeTurnSnapshot('chat1');
+    const sys = T.sysPrompt(snap);
+    check('Промпт: компактные настройки и состояния в одном запросе', /ХАРАКТЕР/.test(sys) && /СОСТОЯНИЕ \(компактный снимок\)/.test(sys) && !/НАСТРОЙКИ ХАРАКТЕРА/.test(sys));
   }
 
   console.log('\nИТОГО: passed=' + pass + ' failed=' + fail);
