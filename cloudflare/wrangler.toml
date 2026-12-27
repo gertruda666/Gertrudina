@@ -11,3 +11,10 @@ database_id = "REPLACE_WITH_D1_DATABASE_ID"
 # [[kv_namespaces]]
 # binding = "SESSIONS"
 # id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Optional: KV for tool response cache (weather 30 min, FX 6 h).
+# Create with: wrangler kv namespace create TOOLS_CACHE
+# [[kv_namespaces]]
+# binding = "TOOLS_CACHE"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+# preview_id = "REPLACE_WITH_KV_PREVIEW_ID"

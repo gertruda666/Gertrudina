@@ -19,6 +19,61 @@ async function hashPassword(password, salt) {
   return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+async function cacheGet(env, key) {
+  if (!env || !env.TOOLS_CACHE) return null;
+  try { return await env.TOOLS_CACHE.get(key, { type: 'json' }); } catch (e) { return null; }
+}
+async function cachePut(env, key, value, ttl) {
+  if (!env || !env.TOOLS_CACHE) return;
+  try { await env.TOOLS_CACHE.put(key, JSON.stringify(value), { expirationTtl: ttl }); } catch (e) {}
+}
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function weatherCodeText(code) {
+  const map = { 0: 'ясно', 1: 'преимущественно ясно', 2: 'переменная облачность', 3: 'пасмурно', 45: 'туман', 48: 'изморозь', 51: 'слабая морось', 53: 'морось', 55: 'сильная морось', 61: 'небольшой дождь', 63: 'дождь', 65: 'сильный дождь', 71: 'небольшой снег', 73: 'снег', 75: 'сильный снег', 80: 'ливень', 95: 'гроза' };
+  return map[code] || ('код ' + code);
+}
+function buildWeatherSummary(data, lat, lon, date) {
+  try {
+    const cur = data.current || {};
+    const daily = data.daily || {};
+    const target = date || todayIso();
+    let idx = 0;
+    if (Array.isArray(daily.time)) {
+      const i = daily.time.indexOf(target);
+      if (i >= 0) idx = i;
+    }
+    const parts = [];
+    if (cur.temperature_2m != null) parts.push('сейчас ' + Math.round(cur.temperature_2m) + '°C, ' + weatherCodeText(cur.weather_code));
+    if (cur.relative_humidity_2m != null) parts.push('влажность ' + cur.relative_humidity_2m + '%');
+    if (cur.wind_speed_10m != null) parts.push('ветер ' + Math.round(cur.wind_speed_10m) + ' км/ч');
+    const dpart = [];
+    if (Array.isArray(daily.temperature_2m_min) && daily.temperature_2m_min[idx] != null) dpart.push('мин ' + Math.round(daily.temperature_2m_min[idx]) + '°C');
+    if (Array.isArray(daily.temperature_2m_max) && daily.temperature_2m_max[idx] != null) dpart.push('макс ' + Math.round(daily.temperature_2m_max[idx]) + '°C');
+    if (Array.isArray(daily.precipitation_sum) && daily.precipitation_sum[idx] != null) dpart.push('осадки ' + daily.precipitation_sum[idx] + ' мм');
+    if (Array.isArray(daily.weather_code) && daily.weather_code[idx] != null) dpart.push(weatherCodeText(daily.weather_code[idx]));
+    if (dpart.length) parts.push('на ' + target + ': ' + dpart.join(', '));
+    return 'Погода (Open-Meteo, координаты ' + lat + ',' + lon + '): ' + parts.join('; ') + '. Источник: api.open-meteo.com.';
+  } catch (e) {
+    return 'Не удалось разобрать данные о погоде.';
+  }
+}
+function buildFxSummary(data, date) {
+  try {
+    if (!data || !data.Valute) return 'Данные о курсах недоступны.';
+    const v = data.Valute;
+    const d = data.Date || date || '';
+    const lines = [];
+    if (v.USD) lines.push('USD ' + Number(v.USD.Value).toFixed(2) + (v.USD.Previous ? ' (пред. ' + Number(v.USD.Previous).toFixed(2) + ')' : ''));
+    if (v.EUR) lines.push('EUR ' + Number(v.EUR.Value).toFixed(2) + (v.EUR.Previous ? ' (пред. ' + Number(v.EUR.Previous).toFixed(2) + ')' : ''));
+    return 'Курсы ЦБ РФ на ' + (d || 'указанную дату') + ': ' + lines.join(', ') + '. Источник: cbr-xml-daily.ru.';
+  } catch (e) {
+    return 'Не удалось разобрать данные о курсах.';
+  }
+}
+
 function randomToken() {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
@@ -92,6 +147,55 @@ export default {
       const userId = await getUserBySession(env, token);
       if (!userId) return json({ error: 'unauthorized' }, 401);
 
+      // Внешние инструменты (погода, курсы) с кэшем в KV
+      if (path === '/api/tools' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const tool = String(body.tool || '').trim();
+        const params = (body.params && typeof body.params === 'object') ? body.params : {};
+        if (tool === 'weather') {
+          const lat = Number(params.lat);
+          const lon = Number(params.lon);
+          const tz = String(params.tz || 'Europe/Moscow');
+          const date = String(params.date || '');
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return json({ ok: false, error: 'lat/lon required' }, 400);
+          const cacheKey = 'weather:' + lat.toFixed(2) + ':' + lon.toFixed(2) + ':' + tz + ':' + (date || 'current');
+          const cached = await cacheGet(env, cacheKey);
+          if (cached) return json({ ok: true, tool: 'weather', data: cached.data, summary: cached.summary, cached: true, source: 'worker' });
+          try {
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon) + '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=' + encodeURIComponent(tz) + '&forecast_days=3';
+            const r = await fetch(url);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const data = await r.json();
+            const summary = buildWeatherSummary(data, lat, lon, date);
+            await cachePut(env, cacheKey, { data, summary }, 1800);
+            return json({ ok: true, tool: 'weather', data, summary, cached: false, source: 'worker' });
+          } catch (e) {
+            return json({ ok: false, error: String((e && e.message) || e) }, 502);
+          }
+        }
+        if (tool === 'fx') {
+          const date = String(params.date || '');
+          const cacheKey = 'fx:' + (date || 'latest');
+          const cached = await cacheGet(env, cacheKey);
+          if (cached) return json({ ok: true, tool: 'fx', data: cached.data, summary: cached.summary, cached: true, source: 'worker' });
+          try {
+            let url = 'https://www.cbr-xml-daily.ru/daily_json.js';
+            if (date && date !== todayIso()) {
+              url = 'https://www.cbr-xml-daily.ru/archive/' + date.replace(/-/g, '/') + '/daily_json.js';
+            }
+            const r = await fetch(url);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const data = await r.json();
+            const summary = buildFxSummary(data, date);
+            await cachePut(env, cacheKey, { data, summary }, 21600);
+            return json({ ok: true, tool: 'fx', data, summary, cached: false, source: 'worker' });
+          } catch (e) {
+            return json({ ok: false, error: String((e && e.message) || e) }, 502);
+          }
+        }
+        return json({ error: 'unknown tool' }, 400);
+      }
+
       if (path === '/sync/pull' && request.method === 'GET') {
         const row = await env.DB.prepare('SELECT payload, version, updated_at FROM sync_state WHERE user_id = ?').bind(userId).first();
         if (!row) return json({ payload: null, version: 0, updatedAt: 0 });
@@ -121,5 +225,3 @@ export default {
     }
   }
 };
-EOF
-echo done

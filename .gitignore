@@ -3,3 +3,4 @@
 /freebuff-sites-build/
 
 /node_modules/
+cloudflare/.wrangler/

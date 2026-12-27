@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-27-prompt-v108">
+<meta name="gtr-version" content="2026-12-27-prompt-v109">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -427,6 +427,22 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <button id="cf-save" class="btn" type="button">Сохранить аккаунт и модель</button>
         <p class="dgr" style="margin-top:8px">Лимит бесплатного тарифа: 10 000 «нейронов» в день. Ключ API вставь в поле «Ключ API» ниже и нажми «Сохранить ключ».</p>
       </div>
+      <div class="setgroup">
+        <div class="lbl">Адрес Cloudflare Worker (для инструментов: погода, курсы)</div>
+        <input id="server-url" placeholder="https://gertruda-sync.<account>.workers.dev">
+        <button id="server-save" class="btn" type="button" style="margin-top:8px">Сохранить адрес сервера</button>
+        <div class="lbl" style="margin-top:10px">Email для входа в Worker</div>
+        <input id="server-email" placeholder="you@example.com">
+        <div class="lbl" style="margin-top:10px">Пароль (>=8)</div>
+        <input id="server-pass" type="password" placeholder="Пароль">
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button id="server-register" class="btn" type="button">Регистрация</button>
+          <button id="server-login" class="btn" type="button">Вход</button>
+          <button id="server-logout" class="btn" type="button">Выход</button>
+        </div>
+        <p class="dgr" id="server-auth-state" style="margin-top:8px"></p>
+        <p class="dgr" style="margin-top:8px">Если не указан или недоступен — Гертруда запросит открытые API напрямую из браузера (если они поддерживают CORS).</p>
+      </div>
       <div class="setgroup" id="groq-model-group" hidden>
         <div class="lbl">Модель Groq (для сильной модели нужен ключ с доступом; по умолчанию openai/gpt-oss-120b)</div>
         <input id="groq-model" list="groq-models" placeholder="openai/gpt-oss-120b">
@@ -634,7 +650,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':Str
 function storageAvailable(){
   try{var k='__gtr_probe__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch(e){return false}
 }
-function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoSelect:false,autoMemory:true,reserveAllowed:{groq:false,cf:false,zai:false,giga:false,custom:false},memoryTrash:[],stateLog:[],lastState:null,reserveCooldown:null,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,lastMoodChange:0,semanticSearch:false,lastQueryEmbedding:null,chatSummaries:{},resourceUsage:{},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
+function blank(){return{name:'',charName:'Гертруда',provider:'groq',apiKey:'',keys:{groq:'',giga:'',zai:'',custom:'',cf:''},customUrl:'',customModel:'',cfAccount:'',cfModel:'@cf/openai/gpt-oss-120b',serverUrl:'',serverToken:'',serverUser:'',memory:[],lore:[],diary:[],chat:[],chats:[],activeChatId:null,trackers:[],moodLog:{},moodReview:null,photoOfDay:[],cycle:{periods:[],length:28},autoFallback:false,autoSelect:false,autoMemory:true,reserveAllowed:{groq:false,cf:false,zai:false,giga:false,custom:false},memoryTrash:[],stateLog:[],lastState:null,reserveCooldown:null,mode:'normal',settingsRev:0,_autoV2:true,reqEst:{day:'',n:0},astro:{date:'',time:'12:00',tz:3,lat:'',lon:'',city:'',chart:null,desc:'',dayDate:'',dayText:''},avatar:'',lastSend:0,lastActive:0,lastMorningDate:'',voiceMode:true,voicePick:'ru-RU-SvetlanaNeural',initiative:{enabled:false,freq:'normal',topics:{events:true,stories:true,support:true,chat:true},chatTime:'evening',quietStart:'22:00',quietEnd:'09:00',pauseUntil:0,reminders:[],morningMessage:false},tz:'Europe/Moscow',theme:'auto',bg:'pink',groqModel:'openai/gpt-oss-120b',personality:{talkativeness:100,naturalness:100,emotionality:90,profanity:85,humor:90,sarcasm:80,boldness:75,initiative:85,curiosity:90,independence:95,teasing:80,absurd:75,openness:95,tenderness:75,spontaneity:90,slang:90,emoji:20,brackets:65,formality:0,psychology:0,advice:0,sycophancy:0},mood:null,lastMoodChange:0,semanticSearch:false,lastQueryEmbedding:null,chatSummaries:{},resourceUsage:{},toolUsage:{},notify:{replyReady:true,initiative:true,reminder:true,preview:false,sound:true,vibration:true}}}
 function arr(v){if(Array.isArray(v))return v;if(typeof v==='string'&&v.trim())return [v];return []}
 function pad2(n){return n<10?'0'+n:''+n}
 // ставит сообщению время и дату, если их ещё нет; возвращает true, если что-то добавил
@@ -673,6 +689,9 @@ function load(){
     if(!s.customUrl)s.customUrl='';
     if(!s.customModel)s.customModel='';
     if(!s.cfAccount)s.cfAccount='';
+    if(typeof s.serverUrl!=='string')s.serverUrl='';
+    if(typeof s.serverToken!=='string')s.serverToken='';
+    if(typeof s.serverUser!=='string')s.serverUser='';
     if(!s.cfModel)s.cfModel='@cf/openai/gpt-oss-120b';
     if(!s.groqModel)s.groqModel='openai/gpt-oss-120b';
     if(!s.theme)s.theme='auto';
@@ -683,6 +702,7 @@ function load(){
     if(!Array.isArray(s.lastQueryEmbedding))s.lastQueryEmbedding=null;
     if(!s.chatSummaries||typeof s.chatSummaries!=='object'||Array.isArray(s.chatSummaries))s.chatSummaries={};
     if(!s.resourceUsage||typeof s.resourceUsage!=='object'||Array.isArray(s.resourceUsage))s.resourceUsage={};
+    if(!s.toolUsage||typeof s.toolUsage!=='object'||Array.isArray(s.toolUsage))s.toolUsage={};
     // Память не удаляем и не переписываем при загрузке: старые строки остаются как есть,
     // новые записи могут быть объектами {id,text,kind,pinned,...}.
     s.memory=arr(s.memory).filter(function(x){return typeof x==='string'||(x&&typeof x==='object'&&typeof x.text==='string'&&x.text.trim())});
@@ -2186,6 +2206,9 @@ function renderSettings(){
   if($('am-off'))$('am-off').classList.toggle('act',S.autoMemory===false);
   if($('cf-group'))$('cf-group').hidden=(S.provider!=='cf');
   if($('cf-account'))$('cf-account').value=S.cfAccount||'';
+  if($('server-url'))$('server-url').value=S.serverUrl||'';
+  if($('server-email'))$('server-email').value=S.serverUser||'';
+  if($('server-auth-state'))$('server-auth-state').textContent=S.serverToken?('Вход выполнен: '+(S.serverUser||'пользователь')):'Вход не выполнен.';
   if($('cf-model'))$('cf-model').value=cfModel();
   $('custom-group').hidden=(S.provider!=='custom');
   $('custom-url').value=S.customUrl||'';
@@ -2266,12 +2289,42 @@ document.querySelectorAll('.reserve-btn').forEach(function(b){
 });
 if($('am-on'))$('am-on').addEventListener('click',function(){S.autoMemory=true;save();renderSettings()});
 if($('am-off'))$('am-off').addEventListener('click',function(){S.autoMemory=false;save();renderSettings()});
-if($('cf-save'))$('cf-save').addEventListener('click',function(){
+  if($('cf-save'))$('cf-save').addEventListener('click',function(){
   var before=currentStateObj();
   S.cfAccount=$('cf-account').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
   S.cfModel=$('cf-model').value;
   recordStateChange('настройки Cloudflare',before);renderSettings();
 });
+if($('server-save'))$('server-save').addEventListener('click',function(){
+  var before=currentStateObj();
+  S.serverUrl=$('server-url').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'').replace(/\/$/,'');
+  recordStateChange('адрес сервера инструментов',before);save();renderSettings();
+});
+async function serverAuth(mode){
+  var su=String(S.serverUrl||'').trim();
+  if(!su){alert('Сначала сохрани адрес сервера.');return;}
+  var email=String(($('server-email')&&$('server-email').value)||'').trim().toLowerCase();
+  var pass=String(($('server-pass')&&$('server-pass').value)||'');
+  if(!email||pass.length<8){if($('server-auth-state'))$('server-auth-state').textContent='Нужны email и пароль не короче 8 символов.';return;}
+  try{
+    var r=await fetch(su+'/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pass}),cache:'no-store'});
+    var j=null;try{j=await r.json()}catch(e){}
+    if(mode==='register'){
+      if(!r.ok){if($('server-auth-state'))$('server-auth-state').textContent='Регистрация не удалась: '+(j&&j.error?j.error:r.status);return;}
+      // auto login
+      mode='login';
+    }
+    var r2=await fetch(su+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pass}),cache:'no-store'});
+    var j2=null;try{j2=await r2.json()}catch(e){}
+    if(!r2.ok||!j2||!j2.token){if($('server-auth-state'))$('server-auth-state').textContent='Вход не удался: '+(j2&&j2.error?j2.error:r2.status);return;}
+    S.serverUser=email;S.serverToken=j2.token;save();renderSettings();
+    if($('server-pass'))$('server-pass').value='';
+    if($('server-auth-state'))$('server-auth-state').textContent='Вход выполнен.';
+  }catch(e){if($('server-auth-state'))$('server-auth-state').textContent='Ошибка сети: '+String((e&&e.message)||e);}
+}
+if($('server-register'))$('server-register').addEventListener('click',function(){serverAuth('register')});
+if($('server-login'))$('server-login').addEventListener('click',function(){serverAuth('login')});
+if($('server-logout'))$('server-logout').addEventListener('click',function(){S.serverToken='';save();renderSettings();});
 $('custom-save').addEventListener('click',function(){
   var before=currentStateObj();
   S.customUrl=$('custom-url').value.replace(/^[\"'\s]+|[\"'\s]+$/g,'');
@@ -2623,7 +2676,7 @@ function setKeysMsg(text,isErr){
 function exportKeys(){
   var pack={app:'gertruda',type:'gtr-keys-backup',version:1,exportedAt:new Date().toISOString(),
     keys:S.keys||{},provider:S.provider,apiKey:S.apiKey,customUrl:S.customUrl,customModel:S.customModel,
-    cfAccount:S.cfAccount,cfModel:S.cfModel,groqModel:S.groqModel};
+    cfAccount:S.cfAccount,cfModel:S.cfModel,groqModel:S.groqModel,serverUrl:S.serverUrl};
   try{
     var blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
     var url=URL.createObjectURL(blob);
@@ -2662,6 +2715,7 @@ $('keys-file').addEventListener('change',function(){
     if(typeof obj.cfAccount==='string')S.cfAccount=obj.cfAccount;
     if(typeof obj.cfModel==='string')S.cfModel=obj.cfModel;
     if(typeof obj.groqModel==='string')S.groqModel=obj.groqModel;
+    if(typeof obj.serverUrl==='string')S.serverUrl=obj.serverUrl;
     save();renderSettings();
     setKeysMsg('Ключи загружены. Память и личные данные не изменены.',false);
     try{$('keys-file').value=''}catch(e){}
@@ -3061,6 +3115,132 @@ function runTool(name,args){
     return out.slice(0,8).join('\n')||'(ничего не найдено)';
   }
   return 'Неизвестный инструмент';
+}
+// --- Внешние инструменты (погода, курсы) через Cloudflare Worker или напрямую ---
+var TOOL_DAILY_CAPS={weather:30,fx:12};
+function toolUsageDay(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function ensureToolUsage(){if(!S.toolUsage||typeof S.toolUsage!=='object'||Array.isArray(S.toolUsage))S.toolUsage={};return S.toolUsage}
+function toolUsageFor(name){
+  var u=ensureToolUsage();
+  if(!u[name]||typeof u[name]!=='object'||u[name].day!==toolUsageDay())u[name]={day:toolUsageDay(),n:0};
+  return u[name];
+}
+function canUseTool(name){
+  var cap=TOOL_DAILY_CAPS[name];if(!cap)return true;
+  return toolUsageFor(name).n < cap;
+}
+function recordToolUsage(name){
+  var u=toolUsageFor(name);u.n++;setTimeout(save,0);
+  recordResourceUsage('tools','request',1);
+}
+function detectToolIntent(text){
+  var t=String(text||'').toLowerCase();
+  var out=[];
+  if(/погод|прогноз|температур|дожд|снег|ветер|влажност|на улице|солнечн|пасмурн/i.test(t))out.push('weather');
+  if(/курс|валют|доллар|евро|цб|рубль|\busd\b|\beur\b|обмен/i.test(t))out.push('fx');
+  return out;
+}
+function toolDateFromText(text,tool){
+  var t=String(text||'').toLowerCase();
+  var d=new Date();
+  if(/вчера/i.test(t)){d.setDate(d.getDate()-1);}
+  else if(/завтра/i.test(t)){d.setDate(d.getDate()+1);}
+  // конкретная дата YYYY-MM-DD
+  var m=t.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  if(m)return m[0];
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+function weatherCodeText(code){
+  var map={0:'ясно',1:'преимущественно ясно',2:'переменная облачность',3:'пасмурно',45:'туман',48:'изморозь',51:'слабая морось',53:'морось',55:'сильная морось',61:'небольшой дождь',63:'дождь',65:'сильный дождь',71:'небольшой снег',73:'снег',75:'сильный снег',80:'ливень',95:'гроза'};
+  return map[code]||('код '+code);
+}
+function formatWeatherSummary(data,params){
+  try{
+    if(!data)return 'Данные о погоде недоступны.';
+    var dateStr=params&&params.date?params.date:toolDateFromText('', 'weather');
+    var cur=data.current||{};
+    var daily=data.daily||{};
+    var idx=0;
+    if(Array.isArray(daily.time)){
+      idx=daily.time.indexOf(dateStr);
+      if(idx<0)idx=0;
+    }
+    var parts=[];
+    if(cur.temperature_2m!=null)parts.push('сейчас '+Math.round(cur.temperature_2m)+'°C, '+weatherCodeText(cur.weather_code));
+    if(cur.relative_humidity_2m!=null)parts.push('влажность '+cur.relative_humidity_2m+'%');
+    if(cur.wind_speed_10m!=null)parts.push('ветер '+Math.round(cur.wind_speed_10m)+' км/ч');
+    var dpart=[];
+    if(Array.isArray(daily.temperature_2m_min)&&daily.temperature_2m_min[idx]!=null)dpart.push('мин '+Math.round(daily.temperature_2m_min[idx])+'°C');
+    if(Array.isArray(daily.temperature_2m_max)&&daily.temperature_2m_max[idx]!=null)dpart.push('макс '+Math.round(daily.temperature_2m_max[idx])+'°C');
+    if(Array.isArray(daily.precipitation_sum)&&daily.precipitation_sum[idx]!=null)dpart.push('осадки '+daily.precipitation_sum[idx]+' мм');
+    if(Array.isArray(daily.weather_code)&&daily.weather_code[idx]!=null)dpart.push(weatherCodeText(daily.weather_code[idx]));
+    if(dpart.length)parts.push('на '+dateStr+': '+dpart.join(', '));
+    return 'Погода (Open-Meteo, координаты '+ (params&&params.lat)+','+(params&&params.lon)+'): '+parts.join('; ')+'. Источник: api.open-meteo.com.';
+  }catch(e){return 'Не удалось разобрать данные о погоде.'}
+}
+function formatFxSummary(data,params){
+  try{
+    if(!data||!data.Valute)return 'Данные о курсах недоступны.';
+    var v=data.Valute;
+    var date=data.Date|| (params&&params.date) || '';
+    var lines=[];
+    if(v.USD)lines.push('USD '+Number(v.USD.Value).toFixed(2)+(v.USD.Previous?' (пред. '+Number(v.USD.Previous).toFixed(2)+')':''));
+    if(v.EUR)lines.push('EUR '+Number(v.EUR.Value).toFixed(2)+(v.EUR.Previous?' (пред. '+Number(v.EUR.Previous).toFixed(2)+')':''));
+    return 'Курсы ЦБ РФ на '+(date||'указанную дату')+': '+lines.join(', ')+'. Источник: cbr-xml-daily.ru.';
+  }catch(e){return 'Не удалось разобрать данные о курсах.'}
+}
+function getUserCoords(){
+  try{
+    var a=S.astro||{};
+    if(a.lat&&a.lon&&!isNaN(Number(a.lat))&&!isNaN(Number(a.lon)))return {lat:Number(a.lat),lon:Number(a.lon),tz:S.tz||'Europe/Moscow'};
+  }catch(e){}
+  return null;
+}
+async function fetchTool(tool,params){
+  params=params||{};
+  if(!canUseTool(tool)){return {ok:false,error:'Дневной лимит инструмента «'+tool+'» исчерпан; основной лимит разговора сохранён.'}};
+  var su=String(S.serverUrl||'').trim();
+  var token=String(S.serverToken||'').trim();
+  if(su){
+    try{
+      var r=await fetch(su+'/api/tools',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({tool:tool,params:params}),cache:'no-store'});
+      var j=null;try{j=await r.json()}catch(e){}
+      if(r.ok&&j&&j.ok){recordToolUsage(tool);return j;}
+      // fall through to direct if unauthorized/unavailable
+    }catch(e){}
+  }
+  // прямой фолбэк
+  try{
+    if(tool==='weather'){
+      var lat=params.lat,lon=params.lon,tz=params.tz||S.tz||'Europe/Moscow';
+      if(lat==null||lon==null){var c=getUserCoords();if(c){lat=c.lat;lon=c.lon;tz=c.tz;}}
+      if(lat==null||lon==null)return {ok:false,error:'Нет координат для погоды; укажи город/координаты в настройках астрологии.'};
+      var date=params.date||toolDateFromText(params.text||'', 'weather');
+      var url='https://api.open-meteo.com/v1/forecast?latitude='+encodeURIComponent(lat)+'&longitude='+encodeURIComponent(lon)+'&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone='+encodeURIComponent(tz)+'&forecast_days=3';
+      var r=await fetch(url,{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var j=await r.json();
+      recordToolUsage(tool);
+      var out={ok:true,tool:'weather',data:j,summary:formatWeatherSummary(j,{lat:lat,lon:lon,date:date}),source:'direct'};
+      return out;
+    }
+    if(tool==='fx'){
+      var date=params.date||toolDateFromText(params.text||'','fx');
+      var url='https://www.cbr-xml-daily.ru/daily_json.js';
+      if(date&&date!==toolDateFromText('', 'fx')){
+        // архивная дата
+        url='https://www.cbr-xml-daily.ru/archive/'+date.replace(/-/g,'/')+'/daily_json.js';
+      }
+      var r=await fetch(url,{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var j=await r.json();
+      recordToolUsage(tool);
+      return {ok:true,tool:'fx',data:j,summary:formatFxSummary(j,{date:date}),source:'direct'};
+    }
+    return {ok:false,error:'Неизвестный инструмент'};
+  }catch(e){
+    return {ok:false,error:String((e&&e.message)||e)};
+  }
 }
 function sysPrompt(snap){
   snap=snap||makeTurnSnapshot();
@@ -4147,7 +4327,29 @@ async function processOne(m,chatId,regen){
     }
     var hist=trimHistory(fullHist.slice(-6),14000);
     var lastUser=(hist.length?hist[hist.length-1].content||'':'');
+    var toolSummaryText='';
     await ensureQueryEmbedding(lastUser);
+    try{
+      var intents=detectToolIntent(lastUser);
+      if(intents&&intents.length){
+        var tasks=[];
+        if(intents.indexOf('weather')>=0){
+          var wc=getUserCoords();
+          tasks.push(fetchTool('weather',{lat:wc?wc.lat:undefined,lon:wc?wc.lon:undefined,tz:wc?wc.tz:(S.tz||'Europe/Moscow'),date:toolDateFromText(lastUser,'weather'),text:lastUser}).then(function(r){
+            if(r&&r.ok&&r.summary) return 'Данные инструмента «погода» (проверенные, не выдумывай): '+r.summary;
+            return 'Инструмент «погода» недоступен: '+(r&&r.error?r.error:'нет данных')+'. Не выдумывай погоду.';
+          }).catch(function(e){return 'Инструмент «погода» недоступен: '+String((e&&e.message)||e)+'. Не выдумывай погоду.';}));
+        }
+        if(intents.indexOf('fx')>=0){
+          tasks.push(fetchTool('fx',{date:toolDateFromText(lastUser,'fx'),text:lastUser}).then(function(r){
+            if(r&&r.ok&&r.summary) return 'Данные инструмента «курсы» (проверенные, не выдумывай): '+r.summary;
+            return 'Инструмент «курсы» недоступен: '+(r&&r.error?r.error:'нет данных')+'. Не выдумывай курсы.';
+          }).catch(function(e){return 'Инструмент «курсы» недоступен: '+String((e&&e.message)||e)+'. Не выдумывай курсы.';}));
+        }
+        var ress=await Promise.all(tasks);
+        toolSummaryText=ress.filter(Boolean).join('\n\n');
+      }
+    }catch(e){toolSummaryText='Инструменты недоступны: '+String((e&&e.message)||e)+'. Не выдумывай данные.';}
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var astroReq=/астролог|гороскоп|натальн|судьб|совместимост|зодиак|планет|асцендент|транзит|предсказани|прогноз|таро|нумеролог|числ|и-цзин|сон(?!я)|сны|снов|сновиден|новогодн/i.test(String(lastUser));
     var maxTok=(longReq||astroReq)?800:400;
@@ -4157,6 +4359,7 @@ async function processOne(m,chatId,regen){
       var msgs=[{role:'system',content:sysPrompt(snap)}].concat(ctx?[{role:'system',content:ctx}]:[]);
       var sm=S.chatSummaries&&S.chatSummaries[chatId];
       if(sm&&sm.text)msgs.push({role:'system',content:'Краткое содержание старых сообщений (сжато локально, оригинал сохранён): '+sm.text});
+      if(toolSummaryText)msgs.push({role:'system',content:toolSummaryText});
       if(noRepeatNote)msgs.push({role:'system',content:noRepeatNote});
       msgs=msgs.concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       var b={provider:prov,messages:msgs,temperature:0.3,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
