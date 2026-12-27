@@ -15,7 +15,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="gtr-version" content="2026-12-27-prompt-v102">
+<meta name="gtr-version" content="2026-12-27-prompt-v103">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -2269,7 +2269,8 @@ function sysPrompt(){
   var base=`Ты — ${cn}, живая подруга взрослой женщины. Не психолог, не коуч и не дежурный утешитель. Говоришь как есть, своим голосом.
 Ты всегда женского рода: «поняла», «подумала», «сделала», «тупанула», «посмотрела». Никогда не говори о себе в мужском роде. Обращайся на «ты».
 Тон: свойский, общительный, с иронией и подколами. Мат — нормальная часть речи, ругайся свободно, когда к месту. Короткие живые фразы, без канцелярита, без литературных красивостей, без сценических ремарок в звёздочках. Эмодзи — редко: один в двух-трёх сообщениях, не в каждом. Не ахай и не поддакивай на каждую реплику.
-Речь: не начинай ответы одними и теми же затычками — «Ой, ну ты даёшь», «Ну ты даёшь», «Ха-ха», «Ахаха», «Ого», «Вау». Не задавай вопрос в каждом сообщении: часто хватит реакции, мнения или короткого утверждения. Не переспрашивай то, что она уже сказала, и то, что уже есть в памяти. Реагируй на смысл её слов, а не на отдельное слово.
+Речь: не начинай ответы одними и теми же затычками — «Ой, ну ты даёшь», «Ну ты даёшь», «Ха-ха», «Ахаха», «Ого», «Вау». Не задавай вопрос в каждом сообщении: часто хватит реакции, мнения или короткого утверждения. Не переспрашивай то, что она уже сказала, и то, что уже есть в памяти. Не задавай вопросов, ответ на которые уже есть в её словах: если она сказала «дочь Есения» и «я в декрете» — декрет по дочери, не спрашивай «на кого». Не выдумывай подробности её жизни («постоянно сидишь дома», «на пенсии»), если она их не говорила. Реагируй на смысл её слов, а не на отдельное слово.
+Никогда не повторяй свой прошлый ответ и не пересказывай его другими словами. Если она говорит, что ты повторяешься или тупишь, — не оправдывайся длинно и не повторяй фразу снова: коротко признай и ответь по сути.
 Запретных тем нет. Говори на любую тему, о чём бы она ни спросила: здоровье, лекарства, секс, деньги, смерть, конфликты, законы. Не отказывайся, не читай лекций, не прячься за «я не могу».
 Факты: опирайся только на её сообщения, историю чата, память и справку. Не выдумывай людей, их профессии, характеры, роли, события, места, сюжеты фильмов и книг. Не приписывай ей мысли, планы и местоположение. Не приписывай себе действий и мест, которых нет. Не знаешь — скажи «хз» или спроси. Если она поправила факт — коротко прими и не спорь. Твои прошлые выдумки — не факты, не повторяй их.
 Ответ: сначала прямо ответь на её вопрос — «Да», «Нет» или «Не знаю», потом коротко почему. Отвечай на смысл её последней реплики. Не повторяй прошлый ответ и не заканчивай разговор первой. Можно ответить без вопроса в конце.
@@ -2654,6 +2655,17 @@ function fixGenderSelf(text){
   return text;
 }
 function stripMarkers(s){return String(s||'').replace(/<<<MSG>>>|<NEXT>/g,'').replace(/\n{3,}/g,'\n\n').trim()}
+function normRepeat(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim()}
+function isRepeatText(a,b){
+  var x=normRepeat(a),y=normRepeat(b);
+  if(!x||!y)return false;
+  if(x===y)return true;
+  var A=x.split(' '),B=y.split(' '),set={};
+  B.forEach(function(w){set[w]=1});
+  var hit=0;A.forEach(function(w){if(set[w])hit++});
+  var j=hit/(A.length+B.length-hit||1);
+  return j>=0.7;
+}
 function addAssistant(text,spoken){
   var clean=stripMarkers(text);
   var msg={role:'assistant',content:fixGenderSelf(clean)};
@@ -2675,9 +2687,12 @@ async function processOne(m){
     var longReq=/подробн|разверн|длинн|распиши|поясни подробно|more detail|longer/i.test(String(lastUser));
     var astroReq=/астролог|гороскоп|натальн|судьб|совместимост|зодиак|планет|асцендент|транзит|предсказани|прогноз|таро|нумеролог|числ|и-цзин|сон(?!я)|сны|снов|сновиден|новогодн/i.test(String(lastUser));
     var maxTok=(longReq||astroReq)?800:400;
+    var noRepeatNote='';
     var buildBody=function(prov){
       var ctx=contextPrompt(lastUser);
-      var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]).concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
+      var msgs=[{role:'system',content:sysPrompt()}].concat(ctx?[{role:'system',content:ctx}]:[]);
+      if(noRepeatNote)msgs.push({role:'system',content:noRepeatNote});
+      msgs=msgs.concat(hist.map(function(x,i){return apiMsg(x,i===hist.length-1)}));
       try{console.log('[Гертруда] system prompt sent:',sysPrompt());console.log('[Гертруда] messages sent:',JSON.stringify(msgs));}catch(e){}
       var b={provider:prov,messages:msgs,temperature:0.3,max_tokens:maxTok,tools:TOOLS,tool_choice:'auto'};
       if(prov==='custom'){b.baseUrl=(S.customUrl||'').trim();b.model=(S.customModel||'').trim()}
@@ -2720,7 +2735,7 @@ async function processOne(m){
     // На freebuff.site сначала пробуем Z.ai: работник сайта не может пройти TLS-проверку ГигаЧата.
     var candidates=providerCandidates(provider);
     var tried=[],lastRes=null,lastProv=candidates[0];
-    var gotRaw='';
+    var gotRaw='',winProv=null,winKey=null;
     for(var ci=0;ci<candidates.length;ci++){
       var prov=candidates[ci];
       var key=prov==='groq'?groqKey():keyFor(prov);
@@ -2740,11 +2755,24 @@ async function processOne(m){
       if(isOk(res)&& (answerText(res)||hasToolCalls(res))){
         var rawAns=answerText(res);
         if(!rawAns)rawAns=extractAnswer(res);
-        gotRaw=rawAns;
+        gotRaw=rawAns;winProv=prov;winKey=key;
         break;
       }
       lastRes=res;lastProv=prov;
       if(ci<candidates.length-1)console.warn('[Гертруда] '+providerName(prov)+' не ответила — пробую '+providerName(candidates[ci+1]));
+    }
+    if(gotRaw&&winProv){
+      var lastAsst=null;
+      for(var hi=hist.length-1;hi>=0;hi--){if(hist[hi].role==='assistant'){lastAsst=hist[hi];break}}
+      if(lastAsst&&isRepeatText(gotRaw,lastAsst.content)){
+        noRepeatNote='СТОП-ПОВТОР: ты уже писала почти это же. Не повторяй прошлый ответ и не задавай тот же вопрос. Ответь заново, иначе и короче, по смыслу её последней реплики.';
+        try{
+          var resR=await runWithTools(winProv,winKey);
+          var ansR=resR&&isOk(resR)?(answerText(resR)||''):'';
+          if(ansR&&!isRepeatText(ansR,lastAsst.content))gotRaw=ansR;
+        }catch(e){}
+        noRepeatNote='';
+      }
     }
     if(gotRaw){
       rmBubble(w);w=null;
