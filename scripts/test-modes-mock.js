@@ -8,7 +8,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/<script>\s*\(function\(\)\{([\s\S]*?)\}\)\(\);\s*<\/script>\s*<\/body>/);
 if (!m) { console.error('inline script not found'); process.exit(1); }
-let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById,currentStateObj:currentStateObj,recordStateChange:recordStateChange,stateBlock:stateBlock,compactStateLine:compactStateLine,memText:memText,memKind:memKind,findDuplicateMemory:findDuplicateMemory,renderMem:renderMem,buildVerifyPayload:buildVerifyPayload,showCouncilOffer:showCouncilOffer,runCouncil:runCouncil,verifyProviders:verifyProviders,ensureVariants:ensureVariants,activeVariant:activeVariant,switchVariant:switchVariant,regenerateMessage:regenerateMessage,abortCurrentTurn:abortCurrentTurn,trimHistory:trimHistory,relevantMemory:relevantMemory,keyFor:keyFor,sessionKeys:sessionKeys,addAssistantVariant:addAssistantVariant,getCurrentTurn:function(){return currentTurn}};\n})();';
+let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById,currentStateObj:currentStateObj,recordStateChange:recordStateChange,stateBlock:stateBlock,compactStateLine:compactStateLine,memText:memText,memKind:memKind,findDuplicateMemory:findDuplicateMemory,renderMem:renderMem,buildVerifyPayload:buildVerifyPayload,showCouncilOffer:showCouncilOffer,runCouncil:runCouncil,verifyProviders:verifyProviders,ensureVariants:ensureVariants,activeVariant:activeVariant,switchVariant:switchVariant,regenerateMessage:regenerateMessage,abortCurrentTurn:abortCurrentTurn,trimHistory:trimHistory,relevantMemory:relevantMemory,classifyTask:classifyTask,memTokens:memTokens,memStem:memStem,backupSum:backupSum,keyFor:keyFor,sessionKeys:sessionKeys,addAssistantVariant:addAssistantVariant,getCurrentTurn:function(){return currentTurn}};\n})();';
 
 function El(tag) {
   const h = {};
@@ -353,14 +353,14 @@ function lastErrBubble() {
     clickSave();
     check('Экспорт: файл создан', !!lastBlob);
     const pack = JSON.parse(lastBlob.parts.join(''));
-    check('Экспорт: версия 2', pack.version === 2 && pack.type === 'gtr-memory-backup');
+    check('Экспорт: версия 3 (полная копия)', pack.version === 3 && pack.checksum && pack.format === 'full' && pack.type === 'gtr-memory-backup');
     check('Экспорт: ключей и apiKey нет', !('keys' in pack.state) && !('apiKey' in pack.state) && JSON.stringify(pack).indexOf('gsk_fake_test') < 0 && JSON.stringify(pack).indexOf('cf_fake_key') < 0);
     check('Экспорт: данные на месте', pack.state.memory.length === 3 && pack.state.mode === 'business' && pack.state.mood === 'Ржем');
     check('Экспорт: предупреждение о личных данных', /личные сведения/.test(ids['backup-msg'].textContent) && /Ключи API в файл не входят/.test(ids['backup-msg'].textContent));
 
     let v = T.validateBackup(pack);
-    check('Импорт: корректный файл проходит проверку', !v.err && v.version === 2 && v.state.memory.length === 3, JSON.stringify(v.err));
-    v = T.validateBackup({ app: 'gertruda', type: 'gtr-memory-backup', version: 3, state: {} });
+    check('Импорт: корректный файл проходит проверку', !v.err && v.version === 3 && v.state.memory.length === 3, JSON.stringify(v.err));
+    v = T.validateBackup({ app: 'gertruda', type: 'gtr-memory-backup', version: 4, state: {} });
     check('Импорт: более новая версия отклонена', !!v.err && /более новой версией/.test(v.err), v.err);
     v = T.validateBackup({ app: 'gertruda', type: 'gtr-memory-backup', version: 2, state: { memory: 'не список' } });
     check('Импорт: повреждённая структура отклонена', !!v.err && /memory/.test(v.err), v.err);
@@ -371,17 +371,18 @@ function lastErrBubble() {
     v = T.validateBackup(legacy);
     check('Импорт v1: проходит, ключи вырезаны', !v.err && v.version === 1 && !v.state.keys && !v.state.apiKey && v.state.memory[0] === 'старый факт', JSON.stringify(v.err || v.state));
 
-    const prev = T.backupPreview(pack.state, 2);
-    check('Импорт: предпросмотр считает записи и конфликты', /Версия файла: 2/.test(prev) && /Память: в файле 3/.test(prev) && /Будет заменено/.test(prev) && /Ключи API и вход не меняются/.test(prev), prev);
+    const prev = T.backupPreview(pack.state, 3);
+    check('Импорт: предпросмотр считает записи и конфликты', /Версия файла: 3/.test(prev) && /Память: в файле 3/.test(prev) && /Будет заменено/.test(prev) && /Ключи API и вход не меняются/.test(prev), prev);
 
     const s2 = baseState();
     s2.keys = { groq: 'gsk_current_key', cf: 'cf_current_key', giga: '', zai: '', custom: '' };
     s2.apiKey = 'gsk_current_key';
     const importPack = JSON.parse(JSON.stringify(pack));
     importPack.state.memory = ['новая память', 'Новая память', 'ещё факт'];
+    importPack.checksum = T.backupSum(importPack.state, 3);
     ids['backup-file']._h.change[0].call({ files: [{ content: JSON.stringify(importPack) }] });
     await flush(10);
-    check('Импорт UI: показан предпросмотр', ids['backup-confirm'].hidden === false && /Версия файла: 2/.test(ids['backup-confirm-text'].textContent));
+    check('Импорт UI: показан предпросмотр', ids['backup-confirm'].hidden === false && /Версия файла: 3/.test(ids['backup-confirm-text'].textContent));
     try { ids['backup-yes']._h.click[0](); } catch (e) { console.log('renderAll после импорта:', String(e && e.message || e)); }
     const after = T.load();
     check('Импорт UI: данные применены, дубли сохранены без автоудаления', after.memory.length === 3 && after.memory[0] === 'новая память' && after.mode === 'business' && after.mood === 'Ржем', JSON.stringify(after.memory));

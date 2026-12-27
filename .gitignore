@@ -1,3 +1,5 @@
 # Local Netlify folder
 .netlify
 /freebuff-sites-build/
+
+/node_modules/
