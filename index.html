@@ -622,6 +622,58 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
         <p class="dgr">Удалит память, лор, трекер настроения, астрологию и переписку из этого браузера.</p>
       </div>
     </section>
+    <section id="tab-cartoon" hidden>
+      <h2>Мультик</h2>
+      <p class="hint">Настоящее ИИ-видео: ИИ придумает сценарий, Pollinations нарисует картинки и сгенерирует видео-клипы, Edge TTS озвучит, браузер соберёт один файл.</p>
+      <div class="setgroup">
+        <div class="lbl">Ключ Pollinations (для видео)</div>
+        <input id="ct-poll-key" type="password" placeholder="sk_... (получи на enter.pollinations.ai)">
+        <button id="ct-poll-save" class="btn" type="button" style="margin-top:6px">Сохранить ключ Pollinations</button>
+        <p class="dgr" id="ct-poll-state"></p>
+        <div class="lbl" style="margin-top:10px">Ключ Magic Hour (запасной, необязательно)</div>
+        <input id="ct-mh-key" type="password" placeholder="mh_...">
+        <button id="ct-mh-save" class="btn secondary" type="button" style="margin-top:6px">Сохранить ключ Magic Hour</button>
+        <p class="dgr">Без ключа Pollinations видео не сгенерируется. Картинки работают и без ключа (бесплатно, с лимитом 1/45с).</p>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Идея мультика</div>
+        <textarea id="ct-idea" placeholder="Например: котёнок-космонавт ищет сыр на Луне"></textarea>
+        <div class="row">
+          <select id="ct-style" aria-label="Стиль">
+            <option value="cartoon">Мультяшный</option>
+            <option value="anime">Аниме</option>
+            <option value="3d">3D-мультфильм</option>
+            <option value="watercolor">Акварель</option>
+            <option value="pixel">Пиксель-арт</option>
+          </select>
+          <select id="ct-scenes" aria-label="Число сцен">
+            <option value="3">3 сцены</option>
+            <option value="4" selected>4 сцены</option>
+            <option value="5">5 сцен</option>
+            <option value="6">6 сцен</option>
+          </select>
+        </div>
+        <button id="ct-make" class="btn" type="button">Сделать мультик</button>
+        <p class="dgr" id="ct-status"></p>
+        <div id="ct-progress" class="dgr"></div>
+      </div>
+      <div class="setgroup" id="ct-scenes-box" hidden>
+        <div class="lbl">Сцены</div>
+        <div id="ct-scene-list"></div>
+      </div>
+      <div class="setgroup" id="ct-video-box" hidden>
+        <div class="lbl">Готовый мультик</div>
+        <video id="ct-video" controls playsinline style="width:100%;border-radius:12px;background:#000"></video>
+        <div class="row" style="margin-top:8px">
+          <button id="ct-download" class="btn" type="button">Скачать видео</button>
+          <button id="ct-replay" class="btn secondary" type="button">Смотреть заново</button>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="lbl">Мои мультики</div>
+        <div id="ct-saved"></div>
+      </div>
+    </section>
   </main>
   <nav class="nav">
     <button data-tab="tab-chat" class="act" type="button"><span class="ico">💬</span><span>Важный разговор</span></button>
@@ -629,6 +681,7 @@ textarea{min-height:90px;resize:vertical;margin-bottom:10px}
     <button data-tab="tab-mood" type="button"><span class="ico">🌸</span><span>Настроение</span></button>
     <button data-tab="tab-cycle" type="button"><span class="ico">🩸</span><span>Цикл</span></button>
     <button data-tab="tab-magic" type="button"><span class="ico">🔮</span><span>Астролог</span></button>
+    <button data-tab="tab-cartoon" type="button"><span class="ico">🎬</span><span>Мультик</span></button>
   </nav>
 </div>
 
@@ -1019,7 +1072,7 @@ $('login-btn').addEventListener('click',tryLogin);
 $('pwd').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin()});
 
 // --- вкладки ---
-var tabs=['tab-chat','tab-mem','tab-mood','tab-photo','tab-cycle','tab-set','tab-magic'];
+var tabs=['tab-chat','tab-mem','tab-mood','tab-photo','tab-cycle','tab-set','tab-magic','tab-cartoon'];
 function applyTheme(){
   var t=S.theme||'auto';
   var dark=false;
@@ -1111,7 +1164,424 @@ var _hdrGear=$('hdr-gear');
 if(_hdrGear)_hdrGear.addEventListener('click',function(){showTab('tab-set')});
 var _hdrPhoto=$('hdr-photo');if(_hdrPhoto)_hdrPhoto.addEventListener('click',function(){showTab('tab-photo')});
 
-function renderAll(){renderMem();renderLore();renderMood();renderPhoto();renderCycle();renderChat();renderSettings();renderMagic();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+function renderAll(){renderMem();renderLore();renderMood();renderPhoto();renderCycle();renderChat();renderSettings();renderMagic();renderCartoon();renderAva();applyTheme();applyBg();renderChatList();showTab('tab-chat')}
+
+// ===================== МУЛЬТИКИ (ИИ-ВИДЕО) =====================
+if(!S.cartoonScenes) S.cartoonScenes=[];
+if(!S.pollinationsKey) S.pollinationsKey='';
+if(!S.magicHourKey) S.magicHourKey='';
+var cartoonState={scenes:[],videoBlob:null,videoUrl:null,busy:false,_urls:[],videoClips:[]};
+
+// Хранение готовых видео в IndexedDB (localStorage для видео слишком мал)
+function ctDb(){
+  return new Promise(function(res,rej){
+    try{
+      var req=indexedDB.open('gtr_cartoons',1);
+      req.onupgradeneeded=function(){req.result.createObjectStore('videos',{keyPath:'id'})};
+      req.onsuccess=function(){res(req.result)};
+      req.onerror=function(){rej(req.error)};
+    }catch(e){rej(e)}
+  });
+}
+function ctSaveVideo(title,blob){
+  return ctDb().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction('videos','readwrite');
+      tx.objectStore('videos').put({id:'v'+Date.now(),title:title,t:Date.now(),data:blob});
+      tx.oncomplete=function(){res()};
+      tx.onerror=function(){rej(tx.error)};
+    });
+  });
+}
+function ctListVideos(){
+  return ctDb().then(function(db){
+    return new Promise(function(res,rej){
+      var out=[];
+      var tx=db.transaction('videos','readonly');
+      var req=tx.objectStore('videos').openCursor();
+      req.onsuccess=function(){var c=req.result;if(c){out.push(c.value);c.continue();}else res(out.reverse());};
+      req.onerror=function(){rej(req.error)};
+    });
+  });
+}
+function ctDeleteVideo(id){
+  return ctDb().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction('videos','readwrite');
+      tx.objectStore('videos').delete(id);
+      tx.oncomplete=function(){res()};
+      tx.onerror=function(){rej(tx.error)};
+    });
+  });
+}
+
+function ctStatus(t){var e=$('ct-status');if(e)e.textContent=t||'';}
+function ctProgress(t){var e=$('ct-progress');if(e)e.textContent=t||'';}
+function ctSetBusy(b){cartoonState.busy=b;var btn=$('ct-make');if(btn)btn.disabled=b;}
+
+function stylePromptSuffix(style){
+  var map={cartoon:'cartoon style, cute, colorful, children animation',anime:'anime style, vibrant colors','3d':'3D render, Pixar style, high quality',watercolor:'watercolor illustration, soft colors',pixel:'pixel art, retro game style'};
+  return map[style]||'cartoon style';
+}
+
+function renderCartoon(){
+  var el=$('ct-saved');if(!el)return;
+  el.innerHTML='<p class="dgr">Загружаю...</p>';
+  ctListVideos().then(function(list){
+    el.innerHTML='';
+    list.forEach(function(v){
+      var row=document.createElement('div');row.className='item';
+      var txt=document.createElement('span');txt.style.flex='1';txt.textContent=(v.title||'Мультик')+' — '+new Date(v.t||0).toLocaleDateString();
+      var play=document.createElement('button');play.className='btn';play.style.width='auto';play.textContent='▶';play.addEventListener('click',function(){
+        if(cartoonState.videoUrl)URL.revokeObjectURL(cartoonState.videoUrl);
+        cartoonState.videoUrl=URL.createObjectURL(v.data);
+        var vid=$('ct-video');if(vid){vid.src=cartoonState.videoUrl;vid.play().catch(function(){})}
+        var box=$('ct-video-box');if(box)box.hidden=false;
+      });
+      var del=document.createElement('button');del.className='x';del.textContent='✕';del.addEventListener('click',function(){
+        ctDeleteVideo(v.id).then(function(){renderCartoon()});
+      });
+      row.appendChild(txt);row.appendChild(play);row.appendChild(del);el.appendChild(row);
+    });
+    if(!list.length)el.innerHTML='<p class="dgr">Пока нет сохранённых мультиков.</p>';
+  }).catch(function(){el.innerHTML='<p class="dgr">Не удалось загрузить список.</p>';});
+}
+
+function parseScenesJson(text){
+  var s=String(text||'');
+  // try fenced code block
+  var m=s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if(m) s=m[1];
+  // find array
+  var start=s.indexOf('['), end=s.lastIndexOf(']');
+  if(start>=0&&end>start){s=s.slice(start,end+1)}
+  try{
+    var arr=JSON.parse(s);
+    if(Array.isArray(arr))return arr;
+  }catch(e){}
+  // fallback: try to fix trailing commas
+  try{
+    var arr2=JSON.parse(s.replace(/,\s*([\]\}])/g,'$1'));
+    if(Array.isArray(arr2))return arr2;
+  }catch(e){}
+  return null;
+}
+
+async function generateScenario(idea,style,n){
+  var provider=S.provider||'groq';
+  var key=keyFor(provider);
+  if(!key){ctStatus('Нет ключа API. Вставь ключ в Настройках.');return null;}
+  var suffix=stylePromptSuffix(style);
+  var prompt='Ты сценарист детских мультиков. По идее пользователя разбей историю на '+n+' коротких сцен. Для каждой сцены верни JSON-объект с полями:\n'+
+    '- "title": короткое название сцены (по-русски)\n'+
+    '- "narration": текст озвучки на русском, 1-3 предложения, живо и просто\n'+
+    '- "imagePrompt": описание картинки на английском для генерации (concise, vivid, '+suffix+')\n'+
+    'Верни ТОЛЬКО JSON-массив без пояснений. Пример: [{"title":"...","narration":"...","imagePrompt":"..."}]\n\nИдея: '+idea;
+  var body={messages:[{role:'user',content:prompt}],temperature:0.8,max_tokens:1200};
+  if(provider==='cf'&&S.cfAccount)body.accountId=S.cfAccount;
+  if(provider==='custom'){body.baseUrl=S.customUrl;body.model=S.customModel}
+  if(provider==='groq'&&S.groqModel)body.model=S.groqModel;
+  var res=await apiFetch(body,key,provider,60000);
+  if(!res||res.net||!res.r||!res.r.ok){ctStatus('Не удалось получить сценарий: '+(res&&res.text?res.text.slice(0,200):'нет ответа'));return null;}
+  var txt=answerText(res);
+  if(!txt){ctStatus('Пустой ответ модели.');return null;}
+  var scenes=parseScenesJson(txt);
+  if(!scenes){ctStatus('Не удалось разобрать сценарий. Ответ: '+txt.slice(0,300));return null;}
+  // normalize
+  scenes=scenes.slice(0,n).map(function(s,i){
+    return {title:String(s.title||('Сцена '+(i+1))),narration:String(s.narration||''),imagePrompt:String(s.imagePrompt||idea)};
+  });
+  return scenes;
+}
+
+function ctPollKey(){return (S.pollinationsKey||'').trim()}
+function ctMhKey(){return (S.magicHourKey||'').trim()}
+
+// Картинка-начальный кадр (бесплатно). Используем CF если настроен, иначе Pollinations legacy (1/45с).
+var pollinationsLastTs=0;
+async function pollinationsWait(){
+  var now=Date.now();
+  var wait=46000-(now-pollinationsLastTs);
+  if(pollinationsLastTs>0&&wait>0){
+    ctProgress('Pollinations картинка: жду '+Math.ceil(wait/1000)+'с (лимит 1/45с)...');
+    await new Promise(function(res){setTimeout(res,wait)});
+  }
+  pollinationsLastTs=Date.now();
+}
+async function generateImageBlob(prompt){
+  if(typeof providerReady==='function' && providerReady('cf')){
+    try{
+      var r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':keyFor('cf'),'x-provider':'cf'},body:JSON.stringify({prompt:prompt,accountId:S.cfAccount}),cache:'no-store'});
+      if(r.ok){var j=await r.json();if(j&&j.image){var bin=atob(j.image);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:'image/jpeg'});}}
+    }catch(e){}
+  }
+  await pollinationsWait();
+  var url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width=768&height=432&nologo=true&seed='+Math.floor(Math.random()*1e6);
+  var r2=await fetch(url);
+  if(!r2.ok)throw new Error('Pollinations картинка: HTTP '+r2.status);
+  return await r2.blob();
+}
+
+// Настоящее видео через Pollinations video API (требует ключ).
+function pollinationsVideoUrl(prompt,imagePrompt,duration){
+  var key=ctPollKey();
+  var imgUrl='https://image.pollinations.ai/prompt/'+encodeURIComponent(imagePrompt)+'?width=768&height=432&nologo=true';
+  var base='https://gen.pollinations.ai/video/'+encodeURIComponent(prompt);
+  var qs='model=alibaba/wan-2.2-fast&duration='+(duration||5)+'&aspectRatio=16:9&image='+encodeURIComponent(imgUrl);
+  if(key) qs+='&key='+encodeURIComponent(key);
+  return base+'?'+qs;
+}
+async function generateVideoClip(prompt,imagePrompt,duration){
+  var key=ctPollKey();
+  if(!key)throw new Error('Нет ключа Pollinations. Вставь его в настройках вкладки «Мультик» (получи бесплатно на enter.pollinations.ai).');
+  var url=pollinationsVideoUrl(prompt,imagePrompt,duration);
+  ctProgress('Pollinations видео: генерирую клип (может занять 1-5 минут)...');
+  var ctl=new AbortController();
+  var tid=setTimeout(function(){try{ctl.abort()}catch(e){}},300000);
+  var r;
+  try{
+    r=await fetch(url,{signal:ctl.signal,cache:'no-store'});
+  }catch(e){
+    clearTimeout(tid);
+    if(e&&e.name==='AbortError')throw new Error('Pollinations видео: таймаут 5 минут.');
+    throw new Error('Pollinations видео: '+ (e&&e.message?e.message:e));
+  }
+  clearTimeout(tid);
+  if(!r.ok){
+    var t='';try{t=await r.text()}catch(_){}
+    throw new Error('Pollinations видео: HTTP '+r.status+(t?' — '+t.slice(0,300):''));
+  }
+  var blob=await r.blob();
+  if(!blob||!blob.size)throw new Error('Pollinations видео: пустой ответ.');
+  return blob;
+}
+
+function loadImage(url){
+  return new Promise(function(resolve,reject){
+    var img=new Image();
+    img.crossOrigin='anonymous';
+    var timer=setTimeout(function(){reject(new Error('timeout'))},45000);
+    img.onload=function(){clearTimeout(timer);resolve(img)};
+    img.onerror=function(){clearTimeout(timer);reject(new Error('image error'))};
+    img.src=url;
+  });
+}
+
+async function fetchTtsBlob(text){
+  var r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,voice:S.voicePick||'ru-RU-SvetlanaNeural'}),cache:'no-store'});
+  if(!r.ok)throw new Error('tts http '+r.status);
+  return await r.blob();
+}
+
+function drawWrappedText(ctx,text,x,y,maxWidth,lineHeight){
+  var words=String(text||'').split(/\s+/);
+  var lines=[];var cur='';
+  for(var i=0;i<words.length;i++){
+    var test=cur?cur+' '+words[i]:words[i];
+    if(ctx.measureText(test).width>maxWidth&&cur){lines.push(cur);cur=words[i];}
+    else cur=test;
+  }
+  if(cur)lines.push(cur);
+  // draw from bottom up
+  var total=lines.length*lineHeight;
+  var startY=y-total+lineHeight;
+  for(var j=0;j<lines.length;j++){
+    ctx.fillText(lines[j],x,startY+j*lineHeight);
+  }
+}
+
+async function buildCartoonVideo(scenes){
+  ctProgress('Подготовка сцен...');
+  var prepared=[];
+  for(var i=0;i<scenes.length;i++){
+    var sc=scenes[i];
+    ctProgress('Сцена '+(i+1)+'/'+scenes.length+': рисую картинку (начальный кадр)...');
+    var imgBlob=await generateImageBlob(sc.imagePrompt);
+    var imgUrl=URL.createObjectURL(imgBlob);
+    cartoonState._urls.push(imgUrl);
+    ctProgress('Сцена '+(i+1)+'/'+scenes.length+': генерирую ИИ-видео (может занять 1-5 минут)...');
+    var vidBlob=await generateVideoClip(sc.imagePrompt? (sc.title+': '+sc.narration) : sc.narration, sc.imagePrompt, 5);
+    var vidUrl=URL.createObjectURL(vidBlob);
+    cartoonState._urls.push(vidUrl);
+    // видео-элемент
+    var vidEl=document.createElement('video');
+    vidEl.src=vidUrl;vidEl.muted=true;vidEl.playsInline=true;vidEl.preload='auto';
+    await new Promise(function(res){
+      var done=false;
+      var t=setTimeout(function(){if(!done){done=true;res()}},30000);
+      vidEl.onloadedmetadata=function(){if(!done){done=true;clearTimeout(t);res()}};
+      vidEl.onerror=function(){if(!done){done=true;clearTimeout(t);res()}};
+    });
+    ctProgress('Сцена '+(i+1)+'/'+scenes.length+': озвучиваю...');
+    var audio=null,audioUrl=null,dur= (vidEl.duration&&isFinite(vidEl.duration))?vidEl.duration:5;
+    try{
+      var audioBlob=await fetchTtsBlob(sc.narration);
+      audioUrl=URL.createObjectURL(audioBlob);
+      audio=new Audio(audioUrl);
+      audio.preload='auto';
+      cartoonState._urls.push(audioUrl);
+    }catch(e){audio=null;audioUrl=null;}
+    if(dur<2) dur=2;
+    if(dur>15) dur=15;
+    prepared.push({scene:sc,vidEl:vidEl,audio:audio,audioUrl:audioUrl,dur:dur,imgUrl:imgUrl});
+  }
+  // canvas + recorder
+  var canvas=document.createElement('canvas');
+  canvas.width=768;canvas.height=432;
+  canvas.style.position='fixed';canvas.style.left='-9999px';
+  document.body.appendChild(canvas);
+  var ctx=canvas.getContext('2d');
+  var stream=canvas.captureStream(24);
+  var audioCtx=null,dest=null;
+  try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();dest=audioCtx.createMediaStreamDestination();stream.addTrack(dest.stream.getAudioTracks()[0]);}catch(e){audioCtx=null;dest=null;}
+  var mimeType='video/webm';
+  if(typeof MediaRecorder!=='undefined'){
+    if(MediaRecorder.isTypeSupported('video/webm;codecs=vp9'))mimeType='video/webm;codecs=vp9';
+    else if(MediaRecorder.isTypeSupported('video/webm;codecs=vp8'))mimeType='video/webm;codecs=vp8';
+  }
+  var recorder=new MediaRecorder(stream,{mimeType:mimeType});
+  var chunks=[];
+  recorder.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+  var stopped=new Promise(function(res){recorder.onstop=res;});
+  recorder.start(250);
+  if(audioCtx&&audioCtx.state==='suspended')try{audioCtx.resume()}catch(e){}
+  for(var pi=0;pi<prepared.length;pi++){
+    var p=prepared[pi];
+    ctProgress('Сборка сцены '+(pi+1)+'/'+prepared.length+'...');
+    var srcNode=null;
+    if(p.audio&&audioCtx&&dest){
+      try{srcNode=audioCtx.createMediaElementSource(p.audio);srcNode.connect(dest);srcNode.connect(audioCtx.destination);}catch(e){srcNode=null;}
+      try{p.audio.currentTime=0;p.audio.play();}catch(e){}
+    }
+    try{p.vidEl.currentTime=0;p.vidEl.play();}catch(e){}
+    var sceneDur=p.dur*1000;
+    await new Promise(function(resolve){
+      var finished=false;
+      var finish=function(){if(finished)return;finished=true;resolve();};
+      var timeout=setTimeout(finish,sceneDur+2000);
+      if(p.audio){
+        p.audio.onended=function(){clearTimeout(timeout);finish();};
+        p.audio.onerror=function(){clearTimeout(timeout);finish();};
+      }
+      p.vidEl.onended=function(){clearTimeout(timeout);finish();};
+      p.vidEl.onerror=function(){clearTimeout(timeout);finish();};
+      function draw(){
+        if(finished)return;
+        ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+        try{ctx.drawImage(p.vidEl,0,0,canvas.width,canvas.height);}catch(e){}
+        ctx.fillStyle='rgba(0,0,0,0.6)';
+        ctx.fillRect(0,canvas.height-72,canvas.width,72);
+        ctx.fillStyle='#fff';
+        ctx.font='bold 20px Inter, sans-serif';
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        drawWrappedText(ctx,p.scene.narration,canvas.width/2,canvas.height-36,canvas.width-60,24);
+        ctx.fillStyle='rgba(255,255,255,0.85)';
+        ctx.font='bold 16px Inter, sans-serif';
+        ctx.textAlign='left';
+        ctx.fillText(p.scene.title,16,24);
+        if(!finished)requestAnimationFrame(draw);
+      }
+      draw();
+    });
+    try{p.vidEl.pause();}catch(e){}
+    try{if(p.audio)p.audio.pause();}catch(e){}
+    if(srcNode){try{srcNode.disconnect();}catch(e){}}
+    await new Promise(function(res){setTimeout(res,300);});
+  }
+  ctProgress('Финализация...');
+  recorder.stop();
+  await stopped;
+  var blob=new Blob(chunks,{type:mimeType});
+  try{document.body.removeChild(canvas);}catch(e){}
+  prepared.forEach(function(p){try{if(p.audioUrl)URL.revokeObjectURL(p.audioUrl);}catch(e){}});
+  (cartoonState._urls||[]).forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});
+  cartoonState._urls=[];
+  if(audioCtx)try{audioCtx.close();}catch(e){}
+  return blob;
+}
+
+function renderSceneList(scenes){
+  var box=$('ct-scenes-box');if(box)box.hidden=false;
+  var list=$('ct-scene-list');if(!list)return;
+  list.innerHTML='';
+  scenes.forEach(function(sc,i){
+    var card=document.createElement('div');card.className='item';card.style.flexDirection='column';card.style.alignItems='stretch';
+    var t=document.createElement('b');t.textContent=(i+1)+'. '+sc.title;t.style.display='block';t.style.marginBottom='4px';
+    var n=document.createElement('p');n.className='dgr';n.style.margin='0 0 6px 0';n.textContent=sc.narration;
+    var p=document.createElement('p');p.className='dgr';p.style.margin='0';p.style.fontStyle='italic';p.textContent='🖼 '+sc.imagePrompt;
+    card.appendChild(t);card.appendChild(n);card.appendChild(p);
+    list.appendChild(card);
+  });
+}
+
+async function runCartoon(){
+  if(cartoonState.busy)return;
+  var idea=$('ct-idea').value.trim();
+  if(!idea){ctStatus('Напиши идею мультика.');return;}
+  var style=$('ct-style').value;
+  var n=parseInt($('ct-scenes').value,10)||4;
+  ctSetBusy(true);ctStatus('');ctProgress('Генерирую сценарий...');
+  try{
+    var scenes=await generateScenario(idea,style,n);
+    if(!scenes){ctSetBusy(false);return;}
+    cartoonState.scenes=scenes;
+    renderSceneList(scenes);
+    ctProgress('Рисую и озвучиваю сцены...');
+    var blob=await buildCartoonVideo(scenes);
+    if(!blob||!blob.size){ctStatus('Не удалось собрать видео.');ctSetBusy(false);return;}
+    cartoonState.videoBlob=blob;
+    if(cartoonState.videoUrl)URL.revokeObjectURL(cartoonState.videoUrl);
+    cartoonState.videoUrl=URL.createObjectURL(blob);
+    var vid=$('ct-video');if(vid){vid.src=cartoonState.videoUrl;}
+    var vbox=$('ct-video-box');if(vbox)vbox.hidden=false;
+    ctProgress('Готово!');
+    ctStatus('Мультик собран. Можно скачать.');
+    // wire download
+    var dl=$('ct-download');
+    if(dl){dl.onclick=function(){
+      var a=document.createElement('a');a.href=cartoonState.videoUrl;a.download='multik.webm';document.body.appendChild(a);a.click();document.body.removeChild(a);
+    };}
+    var rep=$('ct-replay');
+    if(rep){rep.onclick=function(){var v=$('ct-video');if(v){v.currentTime=0;v.play().catch(function(){})}};}
+    try{await ctSaveVideo(scenes[0]&&scenes[0].title?scenes[0].title:idea,blob);renderCartoon();}catch(e){}
+  }catch(e){
+    console.error(e);
+    var msg=(e&&e.message?e.message:String(e));
+    ctStatus('Не удалось собрать видео: '+msg);
+    ctProgress('');
+    // Подсказка про запасной ключ
+    var hint=$('ct-progress');
+    if(hint && /pollinations/i.test(msg)) hint.textContent='Проверь ключ Pollinations. Если не работает — вставь ключ Magic Hour (запасной) или другой сервис в коде (ищи MAGIC_HOUR в index.html).';
+  }finally{
+    ctSetBusy(false);
+  }
+}
+
+// wire keys
+(function(){
+  var inp=$('ct-poll-key');var st=$('ct-poll-state');
+  if(inp)inp.value=S.pollinationsKey||'';
+  if(st)st.textContent=S.pollinationsKey?'Ключ сохранён.':'Ключ не задан.';
+  var b=$('ct-poll-save');
+  if(b)b.addEventListener('click',function(){
+    S.pollinationsKey=$('ct-poll-key').value.trim();
+    save();
+    if(st)st.textContent=S.pollinationsKey?'Ключ сохранён.':'Ключ не задан.';
+  });
+  var mh=$('ct-mh-key');
+  if(mh)mh.value=S.magicHourKey||'';
+  var mhb=$('ct-mh-save');
+  if(mhb)mhb.addEventListener('click',function(){
+    S.magicHourKey=$('ct-mh-key').value.trim();
+    save();
+  });
+})();
+// wire button
+(function(){
+  var b=$('ct-make');
+  if(b)b.addEventListener('click',runCartoon);
+})();
 
 // --- память: строки (старый формат) и объекты {id,text,kind,pinned}, корзина, дубликаты ---
 function memText(m){return typeof m==='string'?m:String((m&&m.text)||'')}

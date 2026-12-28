@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мультик — ИИ-видео</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#0f0f12;color:#eee;margin:0;padding:16px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:22px;margin:0 0 8px}
+p{color:#aaa;font-size:13px;line-height:1.4}
+label{display:block;margin:10px 0 4px;font-size:13px;color:#ccc}
+input,select,textarea,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #333;background:#1a1a1f;color:#eee;width:100%;box-sizing:border-box}
+button{background:#6c5ce7;border:none;cursor:pointer;margin-top:8px}
+button:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#18181c;border:1px solid #2a2a30;border-radius:12px;padding:14px;margin:12px 0}
+#progress{color:#9b8cff;font-size:13px;margin:8px 0;min-height:18px}
+#status{color:#ff8a8a;font-size:13px;margin:8px 0;min-height:18px}
+video{width:100%;border-radius:8px;margin-top:8px;background:#000}
+a.dl{display:inline-block;margin-top:8px;color:#9b8cff}
+small{color:#888;font-size:11px}
+.heroes{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.hero{position:relative;width:72px;height:72px}
+.hero img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #333;display:block}
+.hero button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;margin:0;border-radius:50%;background:#e74c3c;color:#fff;font-size:15px;line-height:24px;text-align:center;border:none}
+#heroClear{width:auto;padding:6px 12px;font-size:12px;background:#333;margin-top:8px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🎬 Мультик — настоящее ИИ-видео</h1>
+<p>Выбери сервисы, героев, озвучку и стиль. Генерация занимает несколько минут.</p>
+
+<div class="card">
+<h3 style="margin:0 0 8px">Сервисы</h3>
+<div class="row">
+<div><label>Видео-провайдер</label>
+<select id="vidProv">
+<option value="hfspace" selected>HuggingFace Wan 2.2 (бесплатно)</option>
+<option value="pollinations">Pollinations (нужен платный баланс)</option>
+<option value="magichour">Magic Hour (text-to-video)</option>
+<option value="huggingface">HuggingFace inference (текст в видео, нужен ключ)</option>
+</select></div>
+<div><label>TTS-провайдер (озвучка)</label>
+<select id="ttsProv">
+<option value="webspeech">Web Speech API (бесплатно, браузер)</option>
+<option value="elevenlabs">ElevenLabs</option>
+<option value="google">Google Cloud TTS</option>
+<option value="azure">Azure AI Speech</option>
+<option value="fish">Fish Audio</option>
+<option value="unreal">Unreal Speech</option>
+</select></div>
+</div>
+<div class="row">
+<div><label>Картинки-провайдер</label>
+<select id="imgProv">
+<option value="pollinations">Pollinations (бесплатно)</option>
+<option value="huggingface">HuggingFace FLUX.1-schnell</option>
+</select></div>
+<div><label>Число сцен</label>
+<select id="nscenes"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 8px">Герои (фото)</h3>
+<p><small>Прикрепи фото героев — они будут использованы как референс в кадрах (image-to-video). Можно несколько. Если не прикреплено — картинки генерируются по описанию.</small></p>
+<input id="heroFiles" type="file" accept="image/*" multiple>
+<div class="heroes" id="heroPreview"></div>
+<button id="heroClear" type="button">Очистить все фото</button>
+<label>Или URL фото героя (необязательно)</label>
+<input id="heroUrl" placeholder="https://...jpg">
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 8px">Озвучка и стиль</h3>
+<div class="row">
+<div><label>Голос (Web Speech)</label>
+<select id="voiceSelect"><option value="">По умолчанию</option></select></div>
+<div><label>Голос (id для других TTS, необязательно)</label>
+<input id="voiceId" placeholder="voice id"></div>
+</div>
+<div class="row">
+<div><label>Стиль</label>
+<select id="style">
+<option>Мультяшный</option><option>Аниме</option><option>3D-мультфильм</option><option>Акварель</option><option>Пиксель-арт</option><option>Кино (реалистичный)</option><option>Комикс</option>
+</select></div>
+<div><label>Свободный стиль (переопределяет)</label>
+<input id="styleFree" placeholder="например: в стиле Гибли"></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 8px">Ключи API</h3>
+<label>Pollinations (sk_)</label><input id="k_poll" placeholder="sk_...">
+<label>Magic Hour (Bearer)</label><input id="k_mh" placeholder="mhk_live_...">
+<label>HuggingFace (hf_) — бесплатный токен для видео</label><input id="k_hf" placeholder="hf_..."><small>Без ключа видео тоже пробует сгенерировать бесплатно, но лимит маленький. Бесплатный токен с huggingface.co/settings/tokens даёт 5 минут генерации в день.</small>
+<label>ElevenLabs (xi-api-key)</label><input id="k_el" placeholder="...">
+<label>Google Cloud TTS (API key)</label><input id="k_gg" placeholder="...">
+<label>Azure Speech (subscription key)</label><input id="k_az" placeholder="...">
+<label>Azure region</label><input id="k_az_region" placeholder="eastus">
+<label>Fish Audio (Bearer)</label><input id="k_fish" placeholder="...">
+<label>Unreal Speech (Bearer)</label><input id="k_unreal" placeholder="...">
+<button id="saveKeys">Сохранить ключи</button>
+<small>Ключи хранятся в localStorage браузера.</small>
+</div>
+
+<div class="card">
+<label>Идея мультика</label>
+<textarea id="idea" rows="2" placeholder="Например: котёнок-космонавт ищет сыр на Луне"></textarea>
+<button id="make">Сделать мультик</button>
+<div id="progress"></div>
+<div id="status"></div>
+</div>
+
+<div id="out"></div>
+</div>
+
+<script>
+var $=function(id){return document.getElementById(id)};
+function prog(t){$('progress').textContent=t||''}
+function st(t){$('status').textContent=t||''}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+
+var KS=['poll','mh','hf','el','gg','az','az_region','fish','unreal'];
+function loadKeys(){KS.forEach(function(k){var v=localStorage.getItem('ct_'+k);var el=$('k_'+k);if(el&&v)el.value=v;});}
+function saveKeys(){KS.forEach(function(k){var el=$('k_'+k);if(el)localStorage.setItem('ct_'+k,el.value.trim());});st('Ключи сохранены.');}
+function K(k){return (localStorage.getItem('ct_'+k)||'').trim();}
+loadKeys();
+$('saveKeys').addEventListener('click',saveKeys);
+
+// Heroes
+var heroDataUrls=[];
+function renderHeroes(){
+  var box=$('heroPreview');box.innerHTML='';
+  heroDataUrls.forEach(function(u,idx){
+    var wrap=document.createElement('div');wrap.className='hero';
+    var im=document.createElement('img');im.src=u;im.alt='Герой '+(idx+1);wrap.appendChild(im);
+    var b=document.createElement('button');b.type='button';b.textContent='×';b.title='Удалить фото';b.setAttribute('aria-label','Удалить фото');
+    b.addEventListener('click',function(){heroDataUrls.splice(idx,1);renderHeroes();});
+    wrap.appendChild(b);box.appendChild(wrap);
+  });
+  $('heroClear').style.display=heroDataUrls.length?'inline-block':'none';
+}
+$('heroClear').addEventListener('click',function(){heroDataUrls=[];$('heroFiles').value='';renderHeroes();});
+$('heroFiles').addEventListener('change',function(e){
+  var files=Array.from(e.target.files||[]);
+  if(!files.length)return;
+  var pending=files.length;
+  files.forEach(function(f){
+    var r=new FileReader();
+    r.onload=function(ev){heroDataUrls.push(ev.target.result);pending--;if(pending===0){renderHeroes();$('heroFiles').value='';}};
+    r.onerror=function(){pending--;if(pending===0){renderHeroes();$('heroFiles').value='';}};
+    r.readAsDataURL(f);
+  });
+});
+function blobToDataUrl(blob){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=function(){rej(new Error('Не вышло прочитать картинку'))};fr.readAsDataURL(blob);});}
+
+function heroUrl(){return ($('heroUrl').value||'').trim();}
+function styleText(){var free=($('styleFree').value||'').trim();return free||$('style').value;}
+
+// Web Speech voices
+function loadVoices(){
+  var sel=$('voiceSelect');var voices=window.speechSynthesis?window.speechSynthesis.getVoices():[];
+  // keep first option
+  while(sel.options.length>1)sel.remove(1);
+  voices.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o);});
+}
+if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=loadVoices;loadVoices();}
+
+async function genScenario(idea,style,n,heroes){
+  prog('Генерирую сценарий...');
+  var heroHint=heroes.length?'Герои: '+heroes.map(function(h,i){return 'герой '+(i+1)}).join(', ')+'. ':'';
+  var prompt='Придумай сценарий мультфильма. Идея: "'+idea+'". Стиль: '+style+'. '+heroHint+'Сделай ровно '+n+' сцен. Верни ТОЛЬКО валидный JSON-массив объектов с полями title, narration, imagePrompt. narration — реплика на русском (1-2 предложения). imagePrompt — описание кадра на английском, упомяни героев. Без markdown.';
+  var r=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt));
+  if(!r.ok)throw new Error('Сценарий: HTTP '+r.status);
+  var txt=await r.text();
+  var m=txt.match(/\[[\s\S]*\]/);
+  if(!m)throw new Error('Сценарий: не найден JSON');
+  var arr=JSON.parse(m[0]);
+  if(!Array.isArray(arr)||!arr.length)throw new Error('Сценарий: пусто');
+  return arr.slice(0,n);
+}
+
+async function genImage(prompt){
+  var prov=$('imgProv').value;
+  if(prov==='pollinations'){
+    var url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width=768&height=432&nologo=true&seed='+Math.floor(Math.random()*1e6);
+    var r=await fetch(url);if(!r.ok)throw new Error('Картинка Pollinations: HTTP '+r.status);
+    return await r.blob();
+  }
+  var key=K('hf'); if(!key)throw new Error('Нет ключа HuggingFace для картинок.');
+  var r2=await fetch('https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({inputs:prompt})});
+  if(!r2.ok){var t='';try{t=await r2.text()}catch(_){}throw new Error('HF image: HTTP '+r2.status+(t?' — '+t.slice(0,200):''))}
+  return await r2.blob();
+}
+
+async function genVideo(prompt,imagePrompt,heroImg,sceneDataUrl){
+  var prov=$('vidProv').value;
+  var refImg=heroImg||heroUrl();
+  if(prov==='hfspace'){
+    var imgRef=refImg||sceneDataUrl||'';
+    if(!imgRef)throw new Error('Нет картинки для анимации.');
+    if(!/^data:/.test(imgRef)){
+      var ir;try{ir=await fetch(imgRef)}catch(e){throw new Error('Не вышло загрузить фото героя по ссылке (CORS). Загрузи фото файлом.')}
+      if(!ir.ok)throw new Error('Не вышло загрузить фото героя: HTTP '+ir.status);
+      imgRef=await blobToDataUrl(await ir.blob());
+    }
+    prog('Wan 2.2 (бесплатно): генерирую клип (1-3 мин)...');
+    var ctl=new AbortController();var tid=setTimeout(function(){try{ctl.abort()}catch(e){}},300000);
+    var r;try{r=await fetch('/api/hf-video',{method:'POST',headers:{'Content-Type':'application/json','x-hf-token':K('hf')},body:JSON.stringify({image:imgRef,prompt:prompt,duration:3}),signal:ctl.signal})}catch(e){clearTimeout(tid);if(e&&e.name==='AbortError')throw new Error('Таймаут 5 мин');throw new Error('Видео: '+e.message)}
+    clearTimeout(tid);
+    var ct=r.headers.get('content-type')||'';
+    if(!r.ok||ct.indexOf('application/json')>=0){
+      var msg='';try{var j=await r.json();msg=j.error||JSON.stringify(j);}catch(_){try{msg=await r.text()}catch(__){}}
+      if(/quota|exceeded|limit|лимит/i.test(msg))msg+=' Это бесплатный лимит HuggingFace. Вставь бесплатный токен hf_... в поле «HuggingFace (hf_)» в разделе «Ключи API»: он даст 5 минут генерации в день.';
+      throw new Error('Бесплатное видео: '+msg);
+    }
+    var b=await r.blob();if(!b||!b.size)throw new Error('Бесплатное видео: пустой ответ');return b;
+  }
+  if(prov==='pollinations'){
+    var key=K('poll'); if(!key)throw new Error('Нет ключа Pollinations.');
+    var imgUrl=refImg||('https://image.pollinations.ai/prompt/'+encodeURIComponent(imagePrompt)+'?width=768&height=432&nologo=true');
+    var url='https://gen.pollinations.ai/video/'+encodeURIComponent(prompt)+'?model=alibaba/wan-2.2-fast&duration=5&aspectRatio=16:9&image='+encodeURIComponent(imgUrl)+'&key='+encodeURIComponent(key);
+    prog('Pollinations: генерирую клип (1-5 мин)...');
+    var ctl=new AbortController();var tid=setTimeout(function(){try{ctl.abort()}catch(e){}},300000);
+    var r;try{r=await fetch(url,{signal:ctl.signal,cache:'no-store'})}catch(e){clearTimeout(tid);if(e&&e.name==='AbortError')throw new Error('Таймаут 5 мин');throw new Error('Видео: '+e.message)}
+    clearTimeout(tid);
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('Pollinations видео: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    var b=await r.blob();if(!b||!b.size)throw new Error('Pollinations видео: пустой ответ');return b;
+  }
+  if(prov==='magichour'){
+    var key=K('mh'); if(!key)throw new Error('Нет ключа Magic Hour.');
+    prog('Magic Hour: создаю проект...');
+    var body={name:'multik',start_seconds:0,end_seconds:5,resolution:'480p',style:{prompt:prompt},model:'wan-2.2'};
+    if(refImg)body.assets={image_file_path:refImg};
+    var endpoint=refImg?'https://api.magichour.ai/v1/image-to-video':'https://api.magichour.ai/v1/text-to-video';
+    if(refImg){body.end_seconds=5;} 
+    var r=await fetch(endpoint,{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('MagicHour: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    var j=await r.json(); var id=j.id||j.project_id;
+    if(!id)throw new Error('MagicHour: нет id');
+    for(var i=0;i<120;i++){
+      await sleep(5000);
+      prog('Magic Hour: жду готовности... '+(i+1));
+      var r2=await fetch('https://api.magichour.ai/v1/video-projects/'+id,{headers:{'Authorization':'Bearer '+key}});
+      if(!r2.ok)continue;
+      var j2=await r2.json();
+      var status=j2.status||j2.state;
+      if(status==='complete'||status==='completed'){
+        var dl=j2.downloads&&j2.downloads[0]&&j2.downloads[0].url;
+        if(!dl)throw new Error('MagicHour: нет url');
+        var r3=await fetch(dl);if(!r3.ok)throw new Error('MagicHour download: HTTP '+r3.status);
+        return await r3.blob();
+      }
+      if(status==='failed'||status==='error')throw new Error('MagicHour: задача провалена');
+    }
+    throw new Error('MagicHour: таймаут ожидания');
+  }
+  if(prov==='huggingface'){
+    var key=K('hf'); if(!key)throw new Error('Нет ключа HuggingFace.');
+    prog('HuggingFace: генерирую видео (может быть очередь)...');
+    var ctl=new AbortController();var tid=setTimeout(function(){try{ctl.abort()}catch(e){}},300000);
+    var r;try{r=await fetch('https://api-inference.huggingface.co/models/Wan-AI/Wan2.1-T2V-1.3B',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({inputs:prompt}),signal:ctl.signal})}catch(e){clearTimeout(tid);if(e&&e.name==='AbortError')throw new Error('Таймаут 5 мин');throw new Error('HF видео: '+e.message)}
+    clearTimeout(tid);
+    if(r.status===503){var j=await r.json().catch(function(){return {}});throw new Error('HF: модель загружается, повтори через '+(j.estimated_time||60)+'с')}
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('HF видео: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    var b=await r.blob();if(!b||!b.size)throw new Error('HF видео: пустой ответ');return b;
+  }
+  throw new Error('Неизвестный видео-провайдер');
+}
+
+async function ttsToAudioBlob(text){
+  var prov=$('ttsProv').value;
+  var voiceId=($('voiceId').value||'').trim();
+  if(prov==='webspeech'){
+    // Web Speech: speak via browser, cannot capture to file -> return null (no audio track in video)
+    try{
+      if(window.speechSynthesis){
+        var u=new SpeechSynthesisUtterance(text);
+        var sel=$('voiceSelect').value;
+        if(sel){var v=window.speechSynthesis.getVoices().find(function(x){return x.name===sel});if(v)u.voice=v;}
+        u.lang='ru-RU';
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+    return null;
+  }
+  if(prov==='elevenlabs'){
+    var key=K('el'); if(!key)throw new Error('Нет ключа ElevenLabs.');
+    var voice=voiceId||'21m00Tcm4TlvDq8ikWAM';
+    var r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+voice,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text:text,model_id:'eleven_monolingual_v1'})});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('ElevenLabs: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    return await r.blob();
+  }
+  if(prov==='google'){
+    var key=K('gg'); if(!key)throw new Error('Нет ключа Google Cloud TTS.');
+    var r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:{text:text},voice:{languageCode:'ru-RU',name:voiceId||'ru-RU-Wavenet-A'},audioConfig:{audioEncoding:'MP3'}})});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('Google TTS: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    var j=await r.json(); if(!j.audioContent)throw new Error('Google TTS: нет audioContent');
+    var bin=atob(j.audioContent);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    return new Blob([bytes],{type:'audio/mp3'});
+  }
+  if(prov==='azure'){
+    var key=K('az'); var region=K('az_region')||'eastus'; if(!key)throw new Error('Нет ключа Azure Speech.');
+    var voice=voiceId||'ru-RU-SvetlanaNeural';
+    var ssml='<speak version="1.0" xml:lang="ru-RU"><voice name="'+voice+'">'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</voice></speak>';
+    var r=await fetch('https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1',{method:'POST',headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-16khz-128kbitrate-mono-mp3'},body:ssml});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('Azure TTS: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    return await r.blob();
+  }
+  if(prov==='fish'){
+    var key=K('fish'); if(!key)throw new Error('Нет ключа Fish Audio.');
+    var r=await fetch('https://api.fish.audio/v1/tts',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({text:text,format:'mp3',voice:voiceId||undefined})});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('Fish Audio: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    return await r.blob();
+  }
+  if(prov==='unreal'){
+    var key=K('unreal'); if(!key)throw new Error('Нет ключа Unreal Speech.');
+    var r=await fetch('https://api.v7.unrealspeech.com/stream',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({Text:text,VoiceId:voiceId||'Scarlett',Bitrate:'192k',Speed:'0',Pitch:'1',Codec:'libmp3lame'})});
+    if(!r.ok){var t='';try{t=await r.text()}catch(_){}throw new Error('Unreal Speech: HTTP '+r.status+(t?' — '+t.slice(0,200):''))}
+    return await r.blob();
+  }
+  return null;
+}
+
+function drawWrappedText(ctx,text,x,y,maxW,lineH){
+  var words=text.split(' ');var line='';var lines=[];
+  for(var i=0;i<words.length;i++){var test=line+words[i]+' ';if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=words[i]+' '}else line=test}
+  lines.push(line);
+  var startY=y-(lines.length-1)*lineH/2;
+  for(var j=0;j<lines.length;j++)ctx.fillText(lines[j].trim(),x,startY+j*lineH);
+}
+
+async function buildVideo(scenes){
+  prog('Подготовка сцен...');
+  var prepared=[];var urls=[];
+  var heroes=heroDataUrls.slice();
+  var hUrl=heroUrl();
+  if(hUrl)heroes.unshift(hUrl);
+  for(var i=0;i<scenes.length;i++){
+    var sc=scenes[i];
+    var refHero=heroes.length?heroes[i%heroes.length]:'';
+    var sceneDataUrl='';
+    if(!($('vidProv').value==='hfspace'&&refHero)){
+      prog('Сцена '+(i+1)+'/'+scenes.length+': рисую картинку...');
+      var imgBlob=await genImage(sc.imagePrompt+', '+styleText());
+      sceneDataUrl=await blobToDataUrl(imgBlob);
+    }
+    prog('Сцена '+(i+1)+'/'+scenes.length+': генерирую ИИ-видео...');
+    var vidPrompt=sc.imagePrompt+'. '+styleText()+', smooth animation, cinematic motion';
+    if($('vidProv').value!=='hfspace')vidPrompt=sc.title+': '+sc.narration;
+    var vidBlob=await genVideo(vidPrompt,sc.imagePrompt,refHero,sceneDataUrl);
+    var vidUrl=URL.createObjectURL(vidBlob);urls.push(vidUrl);
+    var vidEl=document.createElement('video');vidEl.src=vidUrl;vidEl.muted=true;vidEl.playsInline=true;vidEl.preload='auto';
+    await new Promise(function(res){var d=false,t=setTimeout(function(){if(!d){d=true;res()}},30000);vidEl.onloadedmetadata=function(){if(!d){d=true;clearTimeout(t);res()}};vidEl.onerror=function(){if(!d){d=true;clearTimeout(t);res()}}});
+    prog('Сцена '+(i+1)+'/'+scenes.length+': озвучиваю...');
+    var audioBlob=null;var audioUrl=null;
+    try{audioBlob=await ttsToAudioBlob(sc.narration);if(audioBlob){audioUrl=URL.createObjectURL(audioBlob);urls.push(audioUrl);}}catch(e){prog('TTS пропущен: '+e.message);}
+    var audio=null;
+    if(audioUrl){audio=new Audio(audioUrl);audio.preload='auto';}
+    var dur=(vidEl.duration&&isFinite(vidEl.duration))?vidEl.duration:5;
+    if(dur<2)dur=2;if(dur>15)dur=15;
+    prepared.push({scene:sc,vidEl:vidEl,audio:audio,audioUrl:audioUrl,dur:dur});
+  }
+  var canvas=document.createElement('canvas');canvas.width=768;canvas.height=432;canvas.style.position='fixed';canvas.style.left='-9999px';document.body.appendChild(canvas);
+  var ctx=canvas.getContext('2d');
+  var stream=canvas.captureStream(24);
+  var mimeType='video/webm';
+  if(typeof MediaRecorder!=='undefined'){if(MediaRecorder.isTypeSupported('video/webm;codecs=vp9'))mimeType='video/webm;codecs=vp9';else if(MediaRecorder.isTypeSupported('video/webm;codecs=vp8'))mimeType='video/webm;codecs=vp8';}
+  var recorder=new MediaRecorder(stream,{mimeType:mimeType});
+  var chunks=[];recorder.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+  var stopped=new Promise(function(res){recorder.onstop=res;});
+  recorder.start(250);
+  for(var pi=0;pi<prepared.length;pi++){
+    var p=prepared[pi];
+    prog('Сборка сцены '+(pi+1)+'/'+prepared.length+'...');
+    try{p.vidEl.currentTime=0;p.vidEl.play();}catch(e){}
+    if(p.audio){try{p.audio.currentTime=0;p.audio.play();}catch(e){}}
+    var srcNode=null;var audioCtx=null;var dest=null;
+    if(p.audio){
+      try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();dest=audioCtx.createMediaStreamDestination();stream.addTrack(dest.stream.getAudioTracks()[0]);}catch(e){audioCtx=null;dest=null;}
+      if(audioCtx&&dest){try{srcNode=audioCtx.createMediaElementSource(p.audio);srcNode.connect(dest);srcNode.connect(audioCtx.destination);}catch(e){srcNode=null;}}
+      if(audioCtx&&audioCtx.state==='suspended')try{audioCtx.resume()}catch(e){}
+    }
+    var sceneDur=p.dur*1000;
+    await new Promise(function(resolve){
+      var finished=false;var finish=function(){if(finished)return;finished=true;resolve();};
+      var timeout=setTimeout(finish,sceneDur+2000);
+      if(p.audio){p.audio.onended=function(){clearTimeout(timeout);finish();};p.audio.onerror=function(){clearTimeout(timeout);finish();};}
+      p.vidEl.onended=function(){clearTimeout(timeout);finish();};
+      p.vidEl.onerror=function(){clearTimeout(timeout);finish();};
+      function draw(){if(finished)return;ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);try{ctx.drawImage(p.vidEl,0,0,canvas.width,canvas.height);}catch(e){}ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(0,canvas.height-72,canvas.width,72);ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';drawWrappedText(ctx,p.scene.narration,canvas.width/2,canvas.height-36,canvas.width-60,24);ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='bold 16px sans-serif';ctx.textAlign='left';ctx.fillText(p.scene.title,16,24);if(!finished)requestAnimationFrame(draw);}
+      draw();
+    });
+    try{p.vidEl.pause();}catch(e){}
+    if(p.audio)try{p.audio.pause();}catch(e){}
+    if(srcNode){try{srcNode.disconnect();}catch(e){}}
+    if(audioCtx)try{audioCtx.close();}catch(e){}
+    await new Promise(function(res){setTimeout(res,300);});
+  }
+  prog('Финализация...');
+  recorder.stop();await stopped;
+  var blob=new Blob(chunks,{type:mimeType});
+  try{document.body.removeChild(canvas);}catch(e){}
+  urls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});
+  return blob;
+}
+
+async function run(){
+  var idea=$('idea').value.trim();
+  if(!idea){st('Введи идею мультика.');return}
+  st('');
+  var btn=$('make');btn.disabled=true;
+  try{
+    var heroes=heroDataUrls.slice();var hu=heroUrl();if(hu)heroes.unshift(hu);
+    var scenes=await genScenario(idea,styleText(),parseInt($('nscenes').value),heroes);
+    var blob=await buildVideo(scenes);
+    var url=URL.createObjectURL(blob);
+    var out=$('out');out.innerHTML='';
+    var v=document.createElement('video');v.src=url;v.controls=true;out.appendChild(v);
+    var a=document.createElement('a');a.href=url;a.download='multik.webm';a.className='dl';a.textContent='Скачать WebM';out.appendChild(a);
+    prog('Готово!');
+  }catch(e){console.error(e);st('Ошибка: '+(e&&e.message?e.message:e));prog('')}
+  finally{btn.disabled=false;}
+}
+$('make').addEventListener('click',run);
+</script>
+</body>
+</html>
