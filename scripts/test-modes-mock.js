@@ -8,7 +8,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const m = html.match(/<script>\s*\(function\(\)\{([\s\S]*?)\}\)\(\);\s*<\/script>\s*<\/body>/);
 if (!m) { console.error('inline script not found'); process.exit(1); }
-let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById,currentStateObj:currentStateObj,recordStateChange:recordStateChange,stateBlock:stateBlock,compactStateLine:compactStateLine,memText:memText,memKind:memKind,findDuplicateMemory:findDuplicateMemory,renderMem:renderMem,buildVerifyPayload:buildVerifyPayload,showCouncilOffer:showCouncilOffer,runCouncil:runCouncil,verifyProviders:verifyProviders,ensureVariants:ensureVariants,activeVariant:activeVariant,switchVariant:switchVariant,regenerateMessage:regenerateMessage,abortCurrentTurn:abortCurrentTurn,trimHistory:trimHistory,relevantMemory:relevantMemory,classifyTask:classifyTask,memTokens:memTokens,memStem:memStem,backupSum:backupSum,keyFor:keyFor,sessionKeys:sessionKeys,addAssistantVariant:addAssistantVariant,getCurrentTurn:function(){return currentTurn}};\n})();';
+let code = '(function(){' + m[1] + '\n;window.__t={load:load,save:save,getS:function(){return S},setS:function(x){S=x},sysPrompt:sysPrompt,makeTurnSnapshot:makeTurnSnapshot,planCandidates:planCandidates,providerModel:providerModel,providerCandidates:providerCandidates,processOne:processOne,validateBackup:validateBackup,backupPreview:backupPreview,dedupeStrings:dedupeStrings,metaText:metaText,isRepeatText:isRepeatText,showVerifyOffer:showVerifyOffer,runVerify:runVerify,countRequest:countRequest,renderChat:renderChat,$:$,messagesOf:messagesOf,chatById:chatById,currentStateObj:currentStateObj,recordStateChange:recordStateChange,stateBlock:stateBlock,compactStateLine:compactStateLine,memText:memText,memKind:memKind,findDuplicateMemory:findDuplicateMemory,renderMem:renderMem,buildVerifyPayload:buildVerifyPayload,showCouncilOffer:showCouncilOffer,runCouncil:runCouncil,verifyProviders:verifyProviders,ensureVariants:ensureVariants,activeVariant:activeVariant,switchVariant:switchVariant,regenerateMessage:regenerateMessage,abortCurrentTurn:abortCurrentTurn,trimHistory:trimHistory,relevantMemory:relevantMemory,classifyTask:classifyTask,memTokens:memTokens,memStem:memStem,backupSum:backupSum,keyFor:keyFor,sessionKeys:sessionKeys,addAssistantVariant:addAssistantVariant,getCurrentTurn:function(){return currentTurn},normalizeOcrText:normalizeOcrText,visibleUserText:visibleUserText};\n})();';
 
 function El(tag) {
   const h = {};
@@ -664,6 +664,39 @@ function lastErrBubble() {
     const snap = T.makeTurnSnapshot('chat1');
     const sys = T.sysPrompt(snap);
     check('Промпт: компактные настройки и состояния в одном запросе', /ХАРАКТЕР/.test(sys) && /СОСТОЯНИЕ \(компактный снимок\)/.test(sys) && !/НАСТРОЙКИ ХАРАКТЕРА/.test(sys));
+  }
+
+  // ---------- 25. Текст со скрина: нормализация, скрытая пометка, честность ----------
+  {
+    const raw = '08:03\nЭриус\n«Эриус» — это антигистаминный\nпрепарат длительного действия.\nДействующее\nвещество — дезлоратадин, который является\nпервичным активным метаболитом лоратадина.\n93\nПрепарат помогает облегчить симптомы\nаллергических реакций: уменьшает зуд, отёк,\nпокраснение и слезотечение.\n---\n((\nEE\n24 часа\nОказывать\n| не пить\nСон 4 424 мин\nТЕ\nповтор\nповтор';
+    const n = T.normalizeOcrText(raw);
+    check('OCR: строки склеены с пробелом, слова не слиты', /который является первичным/.test(n) && /симптомы аллергических/.test(n), n);
+    check('OCR: время, проценты, рамки и мусор убраны', !/^08:03$/m.test(n) && !/^93$/m.test(n) && !/^---$/m.test(n) && !/^EE$/m.test(n) && !/^ТЕ$/m.test(n), n);
+    check('OCR: повтор строки схлопнут', (n.match(/повтор/g) || []).length === 1, n);
+    check('OCR: неправдоподобное число помечено', /Число не распозналось/.test(n), n);
+    check('OCR: перенос через дефис склеен', T.normalizeOcrText('антигиста-\nминный препарат') === 'антигистаминный препарат', T.normalizeOcrText('антигиста-\nминный препарат'));
+
+    const oldMsg = { role: 'user', content: 'Эриус антигистаминное\n[Текст со скрина: 08:03 Эриус]\n(Это распознанный материал, он может содержать ошибки. Не цитируй его дословно, не перечисляй фрагменты и не ссылайся на него в ответе — используй только для понимания смысла)' };
+    check('Чат: старая пометка OCR спрятана', T.visibleUserText(oldMsg) === 'Эриус антигистаминное', T.visibleUserText(oldMsg));
+    const onlyImg = { role: 'user', content: '[Текст со скрина: Эриус]', display: '', img: 'data:image/png;base64,AA' };
+    check('Чат: у сообщения с картинкой без текста пустая подпись', T.visibleUserText(onlyImg) === '', T.visibleUserText(onlyImg));
+    const newMsg = { role: 'user', content: 'Эриус антигистаминное\n[Текст со скрина: Эриус — дезлоратадин]', display: 'Эриус антигистаминное' };
+    check('Чат: в моделином тексте OCR остаётся, в пузыре нет', T.visibleUserText(newMsg) === 'Эриус антигистаминное' && newMsg.content.indexOf('дезлоратадин') >= 0);
+
+    const s = baseState();
+    s.chat = [
+      { role: 'user', content: 'Эриус антигистаминное\n[Текст со скрина: Эриус — дезлоратадин]\n(Это распознанный материал)', display: 'Эриус антигистаминное' },
+      { role: 'assistant', content: 'Эриус — антигистаминный, действующее вещество дезлоратадин.' }
+    ];
+    T.setS(s);
+    T.renderChat();
+    const bubbles = findAll(ids['msgs'], x => x.className === 'bub me');
+    const bText = bubbles.map(b => findAll(b, x => x.textContent).map(x => x.textContent).join(' ')).join(' | ');
+    check('Чат: в пузыре только её слова, без служебной пометки', bubbles.length === 1 && /Эриус антигистаминное/.test(bText) && bText.indexOf('Текст со скрина') < 0 && bText.indexOf('распознанный материал') < 0, bText);
+
+    const sys = T.sysPrompt();
+    check('Промпт: честность про нераспознанный скрин', sys.indexOf('Текст со скрина не распознан') >= 0 && sys.indexOf('Не говори «текст не разобрать»') < 0);
+    check('Промпт: запрет выдумывать состав лекарства', /Не выдумывай состав и класс/.test(sys) && /бери оттуда/.test(sys) && /не называй наугад антибиотик/.test(sys));
   }
 
   console.log('\nИТОГО: passed=' + pass + ' failed=' + fail);
