@@ -20,8 +20,11 @@ button:disabled{opacity:.5}
 video{width:100%;border-radius:8px;margin-top:8px;background:#000}
 a.dl{display:inline-block;margin-top:8px;color:#9b8cff}
 small{color:#888;font-size:11px}
-.heroes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.heroes img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #333}
+.heroes{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.hero{position:relative;width:72px;height:72px}
+.hero img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #333;display:block}
+.hero button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;margin:0;border-radius:50%;background:#e74c3c;color:#fff;font-size:15px;line-height:24px;text-align:center;border:none}
+#heroClear{width:auto;padding:6px 12px;font-size:12px;background:#333;margin-top:8px;display:none}
 </style>
 </head>
 <body>
@@ -34,9 +37,10 @@ small{color:#888;font-size:11px}
 <div class="row">
 <div><label>Видео-провайдер</label>
 <select id="vidProv">
-<option value="pollinations">Pollinations (image-to-video)</option>
+<option value="hfspace" selected>HuggingFace Wan 2.2 (бесплатно)</option>
+<option value="pollinations">Pollinations (нужен платный баланс)</option>
 <option value="magichour">Magic Hour (text-to-video)</option>
-<option value="huggingface">HuggingFace (text-to-video, Wan)</option>
+<option value="huggingface">HuggingFace inference (текст в видео, нужен ключ)</option>
 </select></div>
 <div><label>TTS-провайдер (озвучка)</label>
 <select id="ttsProv">
@@ -64,6 +68,7 @@ small{color:#888;font-size:11px}
 <p><small>Прикрепи фото героев — они будут использованы как референс в кадрах (image-to-video). Можно несколько. Если не прикреплено — картинки генерируются по описанию.</small></p>
 <input id="heroFiles" type="file" accept="image/*" multiple>
 <div class="heroes" id="heroPreview"></div>
+<button id="heroClear" type="button">Очистить все фото</button>
 <label>Или URL фото героя (необязательно)</label>
 <input id="heroUrl" placeholder="https://...jpg">
 </div>
@@ -90,7 +95,7 @@ small{color:#888;font-size:11px}
 <h3 style="margin:0 0 8px">Ключи API</h3>
 <label>Pollinations (sk_)</label><input id="k_poll" placeholder="sk_...">
 <label>Magic Hour (Bearer)</label><input id="k_mh" placeholder="mhk_live_...">
-<label>HuggingFace (hf_)</label><input id="k_hf" placeholder="hf_...">
+<label>HuggingFace (hf_) — бесплатный токен для видео</label><input id="k_hf" placeholder="hf_..."><small>Без ключа видео тоже пробует сгенерировать бесплатно, но лимит маленький. Бесплатный токен с huggingface.co/settings/tokens даёт 5 минут генерации в день.</small>
 <label>ElevenLabs (xi-api-key)</label><input id="k_el" placeholder="...">
 <label>Google Cloud TTS (API key)</label><input id="k_gg" placeholder="...">
 <label>Azure Speech (subscription key)</label><input id="k_az" placeholder="...">
@@ -127,20 +132,32 @@ $('saveKeys').addEventListener('click',saveKeys);
 
 // Heroes
 var heroDataUrls=[];
-function renderHeroes(){var box=$('heroPreview');box.innerHTML='';heroDataUrls.forEach(function(u){var im=document.createElement('img');im.src=u;box.appendChild(im);});}
+function renderHeroes(){
+  var box=$('heroPreview');box.innerHTML='';
+  heroDataUrls.forEach(function(u,idx){
+    var wrap=document.createElement('div');wrap.className='hero';
+    var im=document.createElement('img');im.src=u;im.alt='Герой '+(idx+1);wrap.appendChild(im);
+    var b=document.createElement('button');b.type='button';b.textContent='×';b.title='Удалить фото';b.setAttribute('aria-label','Удалить фото');
+    b.addEventListener('click',function(){heroDataUrls.splice(idx,1);renderHeroes();});
+    wrap.appendChild(b);box.appendChild(wrap);
+  });
+  $('heroClear').style.display=heroDataUrls.length?'inline-block':'none';
+}
+$('heroClear').addEventListener('click',function(){heroDataUrls=[];$('heroFiles').value='';renderHeroes();});
 $('heroFiles').addEventListener('change',function(e){
   var files=Array.from(e.target.files||[]);
-  heroDataUrls=[];
-  var done=0;
-  if(!files.length){renderHeroes();return;}
+  if(!files.length)return;
+  var pending=files.length;
   files.forEach(function(f){
     var r=new FileReader();
-    r.onload=function(ev){heroDataUrls.push(ev.target.result);done++;if(done===files.length)renderHeroes();};
+    r.onload=function(ev){heroDataUrls.push(ev.target.result);pending--;if(pending===0){renderHeroes();$('heroFiles').value='';}};
+    r.onerror=function(){pending--;if(pending===0){renderHeroes();$('heroFiles').value='';}};
     r.readAsDataURL(f);
   });
 });
+function blobToDataUrl(blob){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=function(){rej(new Error('Не вышло прочитать картинку'))};fr.readAsDataURL(blob);});}
 
-function heroUrl(){return ($('heroUrl').value||'').trim()||heroDataUrls[0]||'';}
+function heroUrl(){return ($('heroUrl').value||'').trim();}
 function styleText(){var free=($('styleFree').value||'').trim();return free||$('style').value;}
 
 // Web Speech voices
@@ -179,9 +196,29 @@ async function genImage(prompt){
   return await r2.blob();
 }
 
-async function genVideo(prompt,imagePrompt,heroImg){
+async function genVideo(prompt,imagePrompt,heroImg,sceneDataUrl){
   var prov=$('vidProv').value;
   var refImg=heroImg||heroUrl();
+  if(prov==='hfspace'){
+    var imgRef=refImg||sceneDataUrl||'';
+    if(!imgRef)throw new Error('Нет картинки для анимации.');
+    if(!/^data:/.test(imgRef)){
+      var ir;try{ir=await fetch(imgRef)}catch(e){throw new Error('Не вышло загрузить фото героя по ссылке (CORS). Загрузи фото файлом.')}
+      if(!ir.ok)throw new Error('Не вышло загрузить фото героя: HTTP '+ir.status);
+      imgRef=await blobToDataUrl(await ir.blob());
+    }
+    prog('Wan 2.2 (бесплатно): генерирую клип (1-3 мин)...');
+    var ctl=new AbortController();var tid=setTimeout(function(){try{ctl.abort()}catch(e){}},300000);
+    var r;try{r=await fetch('/api/hf-video',{method:'POST',headers:{'Content-Type':'application/json','x-hf-token':K('hf')},body:JSON.stringify({image:imgRef,prompt:prompt,duration:3}),signal:ctl.signal})}catch(e){clearTimeout(tid);if(e&&e.name==='AbortError')throw new Error('Таймаут 5 мин');throw new Error('Видео: '+e.message)}
+    clearTimeout(tid);
+    var ct=r.headers.get('content-type')||'';
+    if(!r.ok||ct.indexOf('application/json')>=0){
+      var msg='';try{var j=await r.json();msg=j.error||JSON.stringify(j);}catch(_){try{msg=await r.text()}catch(__){}}
+      if(/quota|exceeded|limit|лимит/i.test(msg))msg+=' Это бесплатный лимит HuggingFace. Вставь бесплатный токен hf_... в поле «HuggingFace (hf_)» в разделе «Ключи API»: он даст 5 минут генерации в день.';
+      throw new Error('Бесплатное видео: '+msg);
+    }
+    var b=await r.blob();if(!b||!b.size)throw new Error('Бесплатное видео: пустой ответ');return b;
+  }
   if(prov==='pollinations'){
     var key=K('poll'); if(!key)throw new Error('Нет ключа Pollinations.');
     var imgUrl=refImg||('https://image.pollinations.ai/prompt/'+encodeURIComponent(imagePrompt)+'?width=768&height=432&nologo=true');
@@ -304,12 +341,17 @@ async function buildVideo(scenes){
   if(hUrl)heroes.unshift(hUrl);
   for(var i=0;i<scenes.length;i++){
     var sc=scenes[i];
-    prog('Сцена '+(i+1)+'/'+scenes.length+': рисую картинку...');
-    var imgBlob=await genImage(sc.imagePrompt);
-    var imgUrl=URL.createObjectURL(imgBlob);urls.push(imgUrl);
-    prog('Сцена '+(i+1)+'/'+scenes.length+': генерирую ИИ-видео...');
     var refHero=heroes.length?heroes[i%heroes.length]:'';
-    var vidBlob=await genVideo(sc.title+': '+sc.narration,sc.imagePrompt,refHero);
+    var sceneDataUrl='';
+    if(!($('vidProv').value==='hfspace'&&refHero)){
+      prog('Сцена '+(i+1)+'/'+scenes.length+': рисую картинку...');
+      var imgBlob=await genImage(sc.imagePrompt+', '+styleText());
+      sceneDataUrl=await blobToDataUrl(imgBlob);
+    }
+    prog('Сцена '+(i+1)+'/'+scenes.length+': генерирую ИИ-видео...');
+    var vidPrompt=sc.imagePrompt+'. '+styleText()+', smooth animation, cinematic motion';
+    if($('vidProv').value!=='hfspace')vidPrompt=sc.title+': '+sc.narration;
+    var vidBlob=await genVideo(vidPrompt,sc.imagePrompt,refHero,sceneDataUrl);
     var vidUrl=URL.createObjectURL(vidBlob);urls.push(vidUrl);
     var vidEl=document.createElement('video');vidEl.src=vidUrl;vidEl.muted=true;vidEl.playsInline=true;vidEl.preload='auto';
     await new Promise(function(res){var d=false,t=setTimeout(function(){if(!d){d=true;res()}},30000);vidEl.onloadedmetadata=function(){if(!d){d=true;clearTimeout(t);res()}};vidEl.onerror=function(){if(!d){d=true;clearTimeout(t);res()}}});
