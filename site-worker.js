@@ -118,7 +118,7 @@ async function callGiga(auth, data, headers) {
   const send = (token, model) => fetch(GIGA_BASE + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: prep.messages, temperature: 0.55 }),
+    body: JSON.stringify({ model, messages: prep.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
   let r = await send(prep.token, models[0]);
   if (r.status === 401 && !isAccessToken(auth)) {
@@ -155,7 +155,7 @@ async function gigaFile(auth, fileId) {
 
 // ---------- Groq (OpenAI-compatible, free tier) ----------
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'openai/gpt-oss-20b';
+const GROQ_MODEL = 'openai/gpt-oss-120b';
 function squashImages(messages) {
   return (messages || []).map(msg => {
     if (!Array.isArray(msg.content)) return msg;
@@ -168,15 +168,21 @@ function squashImages(messages) {
   });
 }
 async function callGroq(key, data) {
-  // Единственная модель для Groq — openai/gpt-oss-20b.
-  const model = GROQ_MODEL;
+  const hasImg = Array.isArray(data.messages) && data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p && p.type === 'image_url'));
+  const model = hasImg ? 'meta-llama/llama-4-scout-17b-16e-instruct' : ((data.model && String(data.model).trim()) || GROQ_MODEL);
   const wantsStream = !!data.stream;
+  const msgs = hasImg ? (data.messages || []) : squashImages(data.messages);
+  const groqBody = { model, messages: msgs, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream };
+  if (Array.isArray(data.tools) && !hasImg) groqBody.tools = data.tools;
+  if (data.tool_choice != null && !hasImg) groqBody.tool_choice = data.tool_choice;
+  if (data.frequency_penalty != null) groqBody.frequency_penalty = data.frequency_penalty;
+  if (data.presence_penalty != null) groqBody.presence_penalty = data.presence_penalty;
   let r;
   try {
     r = await fetch(GROQ_URL, {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages: squashImages(data.messages), temperature: 0.55, max_tokens: 2048, stream: wantsStream }),
+      body: JSON.stringify(groqBody),
     });
   } catch (e) {
     return json(502, { error: 'Сервер не смог связаться с Groq.', detail: String(e && e.message || e), raw: String(e && e.message || e) });
@@ -201,11 +207,15 @@ async function callGroq(key, data) {
 async function callZai(key, data) {
   const withImages = hasImages(data.messages);
   const model = data.model || (withImages ? 'glm-4.6v-flash' : 'glm-4.7-flash');
+  const wantsStream = !!data.stream;
   const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55, max_tokens: 2048, stream: false }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
+  if (r.ok && wantsStream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
+  }
   const out = await r.text();
   if (r.ok) {
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
@@ -216,6 +226,82 @@ async function callZai(key, data) {
   else if (r.status === 429) msg = 'Z.ai: слишком много запросов.';
   else if (detail) msg = 'Ошибка Z.ai: ' + detail;
   return json(502, { error: msg, zai_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
+}
+
+// ---------- Cloudflare Workers AI (OpenAI-compatible, free tier) ----------
+const CF_MODEL = '@cf/openai/gpt-oss-120b';
+function cfAccount(raw) {
+  return String(raw || '').trim().replace(/^["']+|["']+$/g, '');
+}
+async function callCf(key, data) {
+  const acc = cfAccount(data.accountId);
+  if (!acc) return json(400, { error: 'Не указан Cloudflare Account ID. Заполни его в Настройках.' });
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(acc)) return json(400, { error: 'Cloudflare Account ID выглядит неверно. Это 32 символа из панели Cloudflare.' });
+  const hasImg = Array.isArray(data.messages) && data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p && p.type === 'image_url'));
+  const model = String(data.model || CF_MODEL).trim() || CF_MODEL;
+  const body = {
+    model,
+    messages: hasImg ? (data.messages || []) : squashImages(data.messages),
+    temperature: (data.temperature != null ? data.temperature : 1.0),
+    max_tokens: (data.max_tokens != null ? data.max_tokens : 250),
+    stream: !!data.stream,
+  };
+  if (data.frequency_penalty != null) body.frequency_penalty = data.frequency_penalty;
+  if (data.presence_penalty != null) body.presence_penalty = data.presence_penalty;
+  if (data.reasoning_effort && /gpt-oss|qwen|glm-5|kimi/i.test(model)) body.reasoning_effort = String(data.reasoning_effort);
+  if (Array.isArray(data.tools)) body.tools = data.tools;
+  if (data.tool_choice != null) body.tool_choice = data.tool_choice;
+  if (data.chat_template_kwargs && typeof data.chat_template_kwargs === 'object') body.chat_template_kwargs = data.chat_template_kwargs;
+  const cfUrl = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(acc) + '/ai/v1/chat/completions';
+  let r;
+  try {
+    r = await fetch(cfUrl, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    return json(502, { error: 'Сервер не смог связаться с Cloudflare.', detail: String(e && e.message || e) });
+  }
+  if (r.ok && body.stream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
+  }
+  let out = await r.text();
+  if (r.ok) {
+    // У моделей с размышлениями (например, glm-4.7-flash) весь лимит токенов может уйти на размышления,
+    // и content придёт пустым. Тогда один раз повторяем с выключенным размышлением и большим лимитом.
+    let parsed = null;
+    try { parsed = JSON.parse(out); } catch (_) {}
+    const ch = parsed && parsed.choices && parsed.choices[0];
+    const msg = ch && ch.message;
+    const content = msg && msg.content;
+    const hasText = typeof content === 'string' ? content.trim().length > 0 : Array.isArray(content) && content.length > 0;
+    if (!hasText && msg && (msg.reasoning || msg.reasoning_content)) {
+      const retryBody = Object.assign({}, body, {
+        max_tokens: (body.max_tokens || 250) + 500,
+        chat_template_kwargs: Object.assign({}, body.chat_template_kwargs || {}, { enable_thinking: false }),
+      });
+      try {
+        const r2 = await fetch(cfUrl, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+          body: JSON.stringify(retryBody),
+        });
+        const out2 = await r2.text();
+        if (r2.ok) {
+          return new Response(out2, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r2.status) } });
+        }
+      } catch (_) {}
+    }
+    return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
+  }
+  const detail = upstreamError(r.status, out);
+  let msg = 'Cloudflare ответил ошибкой (HTTP ' + r.status + ').';
+  if (r.status === 401 || r.status === 403) msg = 'Cloudflare отклонил ключ API или аккаунт. Проверь ключ и Account ID в Настройках.';
+  else if (r.status === 429) msg = 'Cloudflare: лимит бесплатного тарифа. Подожди или выбери другую модель.';
+  else if (r.status === 404) msg = 'Cloudflare: такая модель или аккаунт не найдены. Проверь Account ID и название модели.';
+  else if (detail) msg = 'Ошибка Cloudflare: ' + detail;
+  return json(502, { error: msg, api_status: r.status, detail }, { 'x-upstream-status': String(r.status) });
 }
 
 // ---------- Custom OpenAI-compatible API ----------
@@ -230,11 +316,15 @@ async function callCustom(key, data) {
   if (!baseUrl) return json(400, { error: 'Не указан адрес API. Заполни поле «Адрес API» в Настройках.' });
   if (!/^https?:\/\//i.test(baseUrl)) return json(400, { error: 'Адрес API должен начинаться с https://.' });
   if (!model) return json(400, { error: 'Не указано название модели в Настройках.' });
+  const wantsStream = !!data.stream;
   const r = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: data.messages, temperature: 0.55 }),
+    body: JSON.stringify({ model, messages: data.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250), stream: wantsStream, ...(data.frequency_penalty != null ? {frequency_penalty:data.frequency_penalty} : {}), ...(data.presence_penalty != null ? {presence_penalty:data.presence_penalty} : {}), ...(Array.isArray(data.tools) ? {tools:data.tools} : {}), ...(data.tool_choice != null ? {tool_choice:data.tool_choice} : {}) }),
   });
+  if (r.ok && wantsStream) {
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/event-stream', 'x-upstream-status': String(r.status) } });
+  }
   const out = await r.text();
   if (r.ok) {
     return new Response(out, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'x-upstream-status': String(r.status) } });
@@ -532,10 +622,11 @@ async function handleApi(request, url) {
   if (path === '/api/groq') provider = 'groq';
   else if (path === '/api/giga') provider = 'giga';
   else if (path === '/api/zai') provider = 'zai';
+  else if (path === '/api/cf') provider = 'cf';
   else if (path === '/api/custom') provider = 'custom';
   if (path === '/api/groq' && request.method !== 'POST') return json(405, { error: 'Метод не поддерживается: нужен POST.' });
   if (!provider) return json(400, { error: 'Не указан провайдер.' });
-  if (!['groq', 'giga', 'zai', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
+  if (!['groq', 'giga', 'zai', 'cf', 'custom'].includes(provider)) return json(400, { error: 'Неизвестный провайдер: ' + provider });
 
   if (request.method === 'GET' && provider === 'giga') {
     if (!key) return json(400, { error: 'Нет ключа ГигаЧата.' });
@@ -546,10 +637,33 @@ async function handleApi(request, url) {
 
   if (!key) return json(400, { error: 'Нет ключа API. Вставь его в Настройках.', detail: 'Нет ключа Groq в заголовке x-api-key.', raw: 'no key' });
   if (!Array.isArray(data.messages) || !data.messages.length) return json(400, { error: 'Пустые сообщения' });
+  // Серверная обрезка истории: системные блоки + последние 12-15 реплик, лимит ~7500 токенов.
+  // ВАЖНО: сохраняем tool/tool_calls сообщения агента, иначе ломается вызов инструментов.
+  const _sys = data.messages.filter(function(m){ return m && m.role === 'system'; });
+  const _conv = data.messages.filter(function(m){ return m && m.role !== 'system'; });
+  function _tok(m){ return Math.ceil(String((m && m.content) || (m && m.tool_calls ? JSON.stringify(m.tool_calls) : '')).length / 4); }
+  // Граница среза: начинаем с user-сообщения, чтобы не оставлять «осиротевшие» tool-результаты.
+  function _safeSlice(arr, n) {
+    const start = Math.max(0, arr.length - n);
+    let i = start;
+    while (i < arr.length && arr[i].role !== 'user') i++;
+    if (i >= arr.length) i = start;
+    return arr.slice(i);
+  }
+  let _keep = Math.min(15, _conv.length);
+  while (_keep > 8) {
+    const _slice = _safeSlice(_conv, _keep);
+    const _total = _sys.reduce(function(a,m){return a+_tok(m)},0) + _slice.reduce(function(a,m){return a+_tok(m)},0);
+    if (_total <= 7500) break;
+    _keep--;
+  }
+  data.messages = _sys.concat(_safeSlice(_conv, _keep));
+  try { console.log('[GERTUDA-WORKER] messages:', JSON.stringify(data.messages)); } catch(e) {}
   try {
     if (provider === 'groq') return await callGroq(key, data);
     if (provider === 'giga') return await callGiga(key, data);
     if (provider === 'zai') return await callZai(key, data);
+    if (provider === 'cf') return await callCf(key, data);
     return await callCustom(key, data);
   } catch (e) {
     const m = String(e && e.message || e);

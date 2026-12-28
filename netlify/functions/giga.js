@@ -173,7 +173,7 @@ exports.handler = async (event) => {
           'Authorization': 'Bearer ' + accessToken,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model, messages: prep.messages, temperature: 0.55 }),
+        body: JSON.stringify({ model, messages: prep.messages, temperature: (data.temperature != null ? data.temperature : 1.0), max_tokens: (data.max_tokens != null ? data.max_tokens : 250) }),
       });
 
     let chatRes = await callGiga(prep.token, models[0]);
